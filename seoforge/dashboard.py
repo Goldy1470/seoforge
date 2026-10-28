@@ -11,7 +11,745 @@ import re
 from . import backlinks, crawler, db, internal_links, integrations, orchestrator, paa
 from .config import settings
 
-app = FastAPI(title="SEOForge", version="0.2.0")
+app = FastAPI(title="Rankra", version="1.0.0")
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    fav_path = Path(__file__).resolve().parent.parent / "brand" / "kit" / "favicon.ico"
+    if fav_path.exists():
+        return FileResponse(fav_path, media_type="image/x-icon")
+    return Response(status_code=404)
+
+
+DESIGN_SYSTEM_HEAD = """
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --dp-color-ground: #fcfcfd;
+  --dp-color-ink: #16191f;
+  --dp-color-ink-secondary: #454c58;
+  --dp-color-ground-muted: #f3f4f6;
+  --dp-color-rule: #dde0e6;
+  --dp-color-accent: #074ce0;
+  --dp-color-field: #16191f;
+  --dp-color-on-field: #fcfcfd;
+  --dp-color-on-field-secondary: #d0d4dd;
+  --dp-color-panel: #ffffff;
+  --dp-color-on-accent: #ffffff;
+  --dp-typography-fallback: sans-serif;
+  --dp-typography-body: 16px;
+  --dp-typography-interface: 15px;
+  --dp-typography-small: 14px;
+  --dp-typography-metadata: 13px;
+  --dp-typography-label: 12px;
+  --dp-typography-body-leading: 1.6;
+  --dp-spacing-grid-gap: 24px;
+  --dp-radius-panel: 12px;
+  --dp-border-hairline: 1px;
+  --dp-motion-interaction: 160ms;
+  --dp-motion-easing: ease-out;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--dp-color-ground);
+  color: var(--dp-color-ink);
+  font-family: 'Instrument Sans', var(--dp-typography-fallback);
+  font-size: var(--dp-typography-body);
+  line-height: var(--dp-typography-body-leading);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .display-font {
+  font-family: 'Host Grotesk', var(--dp-typography-fallback);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: inherit;
+}
+
+.container {
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* Nav */
+header.site-header {
+  border-bottom: var(--dp-border-hairline) solid var(--dp-color-rule);
+  background: var(--dp-color-panel);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+.nav-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0;
+}
+.brand {
+  font-family: 'Host Grotesk', var(--dp-typography-fallback);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--dp-color-ink);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: -0.03em;
+}
+.brand .accent-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dp-color-accent);
+}
+.badge-pill {
+  font-size: var(--dp-typography-label);
+  font-weight: 600;
+  background: var(--dp-color-ground-muted);
+  color: var(--dp-color-ink-secondary);
+  border: var(--dp-border-hairline) solid var(--dp-color-rule);
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.nav-link {
+  font-size: var(--dp-typography-interface);
+  font-weight: 500;
+  color: var(--dp-color-ink-secondary);
+  text-decoration: none;
+  transition: color var(--dp-motion-interaction) var(--dp-motion-easing);
+}
+.nav-link:hover {
+  color: var(--dp-color-accent);
+}
+
+/* Hero Section (1.45:1 split) */
+.hero-split {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 40px;
+  align-items: center;
+  padding: 48px 0 32px 0;
+}
+.hero-eyebrow {
+  font-size: var(--dp-typography-label);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dp-color-accent);
+  margin-bottom: 12px;
+}
+.hero-title {
+  font-size: 42px;
+  font-weight: 800;
+  color: var(--dp-color-ink);
+  margin-bottom: 16px;
+  letter-spacing: -0.03em;
+}
+.hero-desc {
+  font-size: var(--dp-typography-body);
+  color: var(--dp-color-ink-secondary);
+  line-height: var(--dp-typography-body-leading);
+  margin-bottom: 28px;
+  max-width: 580px;
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+/* Product Illustration Diagram */
+.hero-diagram {
+  background: var(--dp-color-panel);
+  border: var(--dp-border-hairline) solid var(--dp-color-rule);
+  border-radius: var(--dp-radius-panel);
+  box-shadow: 0 4px 20px rgba(7, 76, 224, 0.07), 0 1px 3px rgba(22, 25, 31, 0.04);
+  padding: 24px;
+  position: relative;
+}
+.diagram-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  position: relative;
+}
+.diagram-center {
+  background: linear-gradient(135deg, #074ce0, #042fa8);
+  color: var(--dp-color-on-accent);
+  padding: 16px 22px;
+  border-radius: 10px;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(7, 76, 224, 0.35);
+  width: 100%;
+}
+.diagram-center .engine-title {
+  font-family: 'Host Grotesk', var(--dp-typography-fallback);
+  font-size: 17px;
+  font-weight: 700;
+}
+.diagram-center .engine-sub {
+  font-size: var(--dp-typography-label);
+  opacity: 0.88;
+  margin-top: 2px;
+}
+.diagram-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  width: 100%;
+}
+.diagram-tile {
+  background: var(--dp-color-panel);
+  border: var(--dp-border-hairline) solid var(--dp-color-rule);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: var(--dp-typography-metadata);
+  color: var(--dp-color-ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 1px 3px rgba(22, 25, 31, 0.03);
+}
+.diagram-tile .tile-icon {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dp-color-accent);
+  flex-shrink: 0;
+}
+.diagram-outputs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  width: 100%;
+}
+.diagram-tile-out {
+  background: var(--dp-color-ground-muted);
+  border: var(--dp-border-hairline) solid #cbd0d9;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: var(--dp-typography-metadata);
+  color: var(--dp-color-ink);
+  font-weight: 600;
+}
+
+/* Ruled Strip */
+.ruled-strip {
+  border-top: var(--dp-border-hairline) solid var(--dp-color-rule);
+  border-bottom: var(--dp-border-hairline) solid var(--dp-color-rule);
+  padding: 18px 0;
+  margin: 16px 0 36px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.fact-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fact-label {
+  font-size: var(--dp-typography-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--dp-color-ink-secondary);
+}
+.fact-value {
+  font-size: var(--dp-typography-interface);
+  font-weight: 700;
+  color: var(--dp-color-ink);
+}
+
+/* Dark Passage 1 */
+.dark-passage {
+  background: var(--dp-color-field);
+  color: var(--dp-color-on-field);
+  border-radius: var(--dp-radius-panel);
+  padding: 36px;
+  margin: 36px 0;
+}
+.dark-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.dark-passage h2 {
+  font-size: 26px;
+  color: var(--dp-color-on-field);
+}
+.dark-passage p.dark-sub {
+  color: var(--dp-color-on-field-secondary);
+  font-size: var(--dp-typography-interface);
+  margin-top: 4px;
+}
+.score-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin: 20px 0 28px 0;
+}
+.score-card-item {
+  background: #1f242c;
+  border: var(--dp-border-hairline) solid #2d3441;
+  border-radius: 8px;
+  padding: 16px;
+}
+.score-card-item .score-title {
+  font-size: var(--dp-typography-metadata);
+  color: var(--dp-color-on-field-secondary);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.score-card-item .score-val {
+  font-family: 'Host Grotesk', var(--dp-typography-fallback);
+  font-size: 28px;
+  font-weight: 800;
+  color: #5b8df7;
+  margin-top: 4px;
+}
+.action-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 20px;
+  border-top: var(--dp-border-hairline) solid #282f3c;
+}
+
+/* Pale-Grey Field */
+.pale-field {
+  background: var(--dp-color-ground-muted);
+  border: var(--dp-border-hairline) solid var(--dp-color-rule);
+  border-radius: var(--dp-radius-panel);
+  padding: 36px;
+  margin: 36px 0;
+}
+.cards-3col {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-top: 20px;
+}
+.editorial-card {
+  background: var(--dp-color-panel);
+  border: var(--dp-border-hairline) solid var(--dp-color-rule);
+  border-radius: var(--dp-radius-panel);
+  padding: 24px;
+  box-shadow: 0 2px 8px rgba(22, 25, 31, 0.04);
+}
+.editorial-card h3 {
+  font-size: 19px;
+  margin-bottom: 8px;
+  color: var(--dp-color-ink);
+}
+.editorial-card p {
+  font-size: var(--dp-typography-small);
+  color: var(--dp-color-ink-secondary);
+  line-height: 1.55;
+}
+.editorial-card ul {
+  padding-left: 18px;
+  margin-top: 10px;
+  font-size: var(--dp-typography-small);
+  color: var(--dp-color-ink-secondary);
+}
+.editorial-card li {
+  margin-bottom: 6px;
+}
+
+/* White Cards & Work Queue */
+.white-panel {
+  background: var(--dp-color-panel);
+  border: var(--dp-border-hairline) solid var(--dp-color-rule);
+  border-radius: var(--dp-radius-panel);
+  padding: 32px;
+  margin: 36px 0;
+  box-shadow: 0 2px 8px rgba(22, 25, 31, 0.04), 0 8px 24px rgba(22, 25, 31, 0.06);
+}
+.white-panel h2 {
+  font-size: 24px;
+  margin-bottom: 18px;
+  color: var(--dp-color-ink);
+}
+
+/* Tables */
+table.dp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--dp-typography-small);
+  margin: 16px 0;
+}
+table.dp-table th {
+  background: var(--dp-color-ground-muted);
+  color: var(--dp-color-ink-secondary);
+  font-family: 'Host Grotesk', var(--dp-typography-fallback);
+  font-weight: 700;
+  text-align: left;
+  padding: 12px 14px;
+  border-bottom: var(--dp-border-hairline) solid var(--dp-color-rule);
+  text-transform: uppercase;
+  font-size: var(--dp-typography-label);
+  letter-spacing: 0.04em;
+}
+table.dp-table td {
+  padding: 12px 14px;
+  border-bottom: var(--dp-border-hairline) solid var(--dp-color-rule);
+  color: var(--dp-color-ink);
+  vertical-align: middle;
+}
+table.dp-table tr:hover td {
+  background: #fafbfc;
+}
+.score-badge {
+  display: inline-block;
+  background: #eef2ff;
+  color: var(--dp-color-accent);
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: var(--dp-border-hairline) solid #d4deff;
+}
+
+/* Exports & Reports Grid */
+.exports-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-top: 16px;
+}
+.export-card {
+  display: block;
+  background: var(--dp-color-ground);
+  border: var(--dp-border-hairline) solid var(--dp-color-rule);
+  border-radius: 8px;
+  padding: 16px;
+  text-decoration: none;
+  color: var(--dp-color-ink);
+  transition: border-color var(--dp-motion-interaction) var(--dp-motion-easing),
+              transform var(--dp-motion-interaction) var(--dp-motion-easing);
+}
+.export-card:hover {
+  border-color: var(--dp-color-accent);
+  transform: translateY(-1px);
+}
+.export-card .export-name {
+  font-weight: 700;
+  font-size: var(--dp-typography-interface);
+  color: var(--dp-color-accent);
+  margin-bottom: 4px;
+}
+.export-card .export-desc {
+  font-size: var(--dp-typography-metadata);
+  color: var(--dp-color-ink-secondary);
+}
+
+/* Dark Passage 2 (Closing & Footer) */
+.dark-closing {
+  background: var(--dp-color-field);
+  color: var(--dp-color-on-field);
+  border-radius: var(--dp-radius-panel);
+  padding: 36px;
+  margin: 36px 0 60px 0;
+}
+.dark-closing h2 {
+  font-size: 24px;
+  color: var(--dp-color-on-field);
+  margin-bottom: 16px;
+}
+table.dark-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--dp-typography-small);
+  margin-top: 12px;
+}
+table.dark-table th {
+  background: #1c2129;
+  color: var(--dp-color-on-field-secondary);
+  font-family: 'Host Grotesk', var(--dp-typography-fallback);
+  font-weight: 600;
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: var(--dp-border-hairline) solid #282f3c;
+  text-transform: uppercase;
+  font-size: var(--dp-typography-label);
+}
+table.dark-table td {
+  padding: 10px 14px;
+  border-bottom: var(--dp-border-hairline) solid #282f3c;
+  color: var(--dp-color-on-field);
+}
+.status-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: var(--dp-typography-label);
+  font-weight: 600;
+}
+.status-done { background: #064e3b; color: #6ee7b7; }
+.status-running { background: #1e3a8a; color: #93c5fd; }
+.status-error { background: #7f1d1d; color: #fca5a5; }
+
+/* Buttons & Inputs */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Instrument Sans', var(--dp-typography-fallback);
+  font-size: var(--dp-typography-interface);
+  font-weight: 600;
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: var(--dp-border-hairline) solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background var(--dp-motion-interaction) var(--dp-motion-easing),
+              color var(--dp-motion-interaction) var(--dp-motion-easing),
+              border-color var(--dp-motion-interaction) var(--dp-motion-easing),
+              transform var(--dp-motion-interaction) var(--dp-motion-easing);
+}
+.btn:hover {
+  transform: translateY(-1px);
+}
+.btn:active {
+  transform: translateY(0);
+}
+.btn:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible {
+  outline: 2px solid var(--dp-color-accent);
+  outline-offset: 2px;
+}
+.btn-primary {
+  background: var(--dp-color-accent);
+  color: var(--dp-color-on-accent);
+}
+.btn-primary:hover {
+  background: #063ec0;
+}
+.btn-secondary {
+  background: transparent;
+  border-color: var(--dp-color-rule);
+  color: var(--dp-color-ink);
+}
+.btn-secondary:hover {
+  background: var(--dp-color-ground-muted);
+  border-color: #cbd0d9;
+}
+.btn-toolbar {
+  background: #252a34;
+  color: var(--dp-color-on-field);
+  border: var(--dp-border-hairline) solid #353b47;
+  font-size: var(--dp-typography-small);
+  padding: 7px 14px;
+}
+.btn-toolbar:hover {
+  background: #303744;
+  border-color: #4b5363;
+}
+.btn-success {
+  background: #16a34a;
+  color: #ffffff;
+}
+.btn-success:hover {
+  background: #15803d;
+}
+
+/* Motion & Responsive */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+@media (max-width: 1050px) {
+  .hero-split { gap: 24px; }
+  .cards-3col, .score-cards-grid { grid-template-columns: repeat(2, 1fr) !important; }
+  .exports-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 760px) {
+  .hero-split { grid-template-columns: 1fr; }
+  .cards-3col, .score-cards-grid { grid-template-columns: 1fr !important; }
+  .ruled-strip { gap: 16px; }
+  .exports-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .ruled-strip { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .action-toolbar { flex-direction: column; }
+}
+
+/* ============================================================
+   ANIMATIONS — ChatsEO-style entrance & interaction effects
+   All gated by prefers-reduced-motion
+   ============================================================ */
+
+/* Keyframes */
+@keyframes fadeUp {{
+  from {{ opacity: 0; transform: translateY(24px); }}
+  to   {{ opacity: 1; transform: translateY(0); }}
+}}
+@keyframes fadeIn {{
+  from {{ opacity: 0; }}
+  to   {{ opacity: 1; }}
+}}
+@keyframes slideInRight {{
+  from {{ opacity: 0; transform: translateX(20px); }}
+  to   {{ opacity: 1; transform: translateX(0); }}
+}}
+@keyframes countUp {{
+  from {{ opacity: 0; transform: scale(0.85); }}
+  to   {{ opacity: 1; transform: scale(1); }}
+}}
+@keyframes pulseAccent {{
+  0%, 100% {{ box-shadow: 0 0 0 0 rgba(7,76,224,0.4); }}
+  50%       {{ box-shadow: 0 0 0 8px rgba(7,76,224,0); }}
+}}
+@keyframes orbDraw {{
+  from {{ stroke-dashoffset: 628; }}
+  to   {{ stroke-dashoffset: 0; }}
+}}
+@keyframes shimmer {{
+  0%   {{ background-position: -200% center; }}
+  100% {{ background-position: 200% center; }}
+}}
+
+/* Apply animations unless reduced-motion preferred */
+@media (prefers-reduced-motion: no-preference) {{
+  /* Hero section */
+  .hero-section {{
+    animation: fadeUp 0.6s var(--dp-motion-easing) both;
+  }}
+  .hero-section h1 {{
+    animation: fadeUp 0.6s var(--dp-motion-easing) 0.05s both;
+  }}
+  .hero-section p,
+  .hero-section .hero-tagline {{
+    animation: fadeUp 0.6s var(--dp-motion-easing) 0.1s both;
+  }}
+  .hero-section .action-toolbar,
+  .hero-section .btn {{
+    animation: fadeUp 0.5s var(--dp-motion-easing) 0.18s both;
+  }}
+  .hero-diagram {{
+    animation: fadeIn 0.8s var(--dp-motion-easing) 0.2s both;
+  }}
+
+  /* Score cards — staggered */
+  .score-card:nth-child(1) {{ animation: fadeUp 0.5s var(--dp-motion-easing) 0.05s both; }}
+  .score-card:nth-child(2) {{ animation: fadeUp 0.5s var(--dp-motion-easing) 0.12s both; }}
+  .score-card:nth-child(3) {{ animation: fadeUp 0.5s var(--dp-motion-easing) 0.19s both; }}
+  .score-card:nth-child(4) {{ animation: fadeUp 0.5s var(--dp-motion-easing) 0.26s both; }}
+  .score-card:nth-child(5) {{ animation: fadeUp 0.5s var(--dp-motion-easing) 0.33s both; }}
+  .score-card:nth-child(6) {{ animation: fadeUp 0.5s var(--dp-motion-easing) 0.40s both; }}
+
+  /* Score numbers count-up pop */
+  .score-value, .metric-value {{
+    animation: countUp 0.5s var(--dp-motion-easing) 0.3s both;
+  }}
+
+  /* Feature cards stagger */
+  .feature-card:nth-child(1) {{ animation: fadeUp 0.5s var(--dp-motion-easing) 0.08s both; }}
+  .feature-card:nth-child(2) {{ animation: fadeUp 0.5s var(--dp-motion-easing) 0.14s both; }}
+  .feature-card:nth-child(3) {{ animation: fadeUp 0.5s var(--dp-motion-easing) 0.20s both; }}
+  .feature-card:nth-child(4) {{ animation: fadeUp 0.5s var(--dp-motion-easing) 0.26s both; }}
+  .feature-card:nth-child(5) {{ animation: fadeUp 0.5s var(--dp-motion-easing) 0.32s both; }}
+  .feature-card:nth-child(6) {{ animation: fadeUp 0.5s var(--dp-motion-easing) 0.38s both; }}
+
+  /* Work queue rows slide in */
+  .work-queue-row, .table tr, .jobs-list li {{
+    animation: slideInRight 0.4s var(--dp-motion-easing) both;
+  }}
+  .work-queue-row:nth-child(1), .table tr:nth-child(1) {{ animation-delay: 0.05s; }}
+  .work-queue-row:nth-child(2), .table tr:nth-child(2) {{ animation-delay: 0.10s; }}
+  .work-queue-row:nth-child(3), .table tr:nth-child(3) {{ animation-delay: 0.15s; }}
+  .work-queue-row:nth-child(4), .table tr:nth-child(4) {{ animation-delay: 0.20s; }}
+  .work-queue-row:nth-child(5), .table tr:nth-child(5) {{ animation-delay: 0.25s; }}
+
+  /* Dark section (process/benefits) */
+  .dark-section, .field-section {{
+    animation: fadeIn 0.7s var(--dp-motion-easing) 0.1s both;
+  }}
+
+  /* Comparison / pricing cards */
+  .comparison-card, .plan-card {{
+    animation: fadeUp 0.5s var(--dp-motion-easing) both;
+    transition: transform var(--dp-motion-interaction) var(--dp-motion-easing),
+                box-shadow var(--dp-motion-interaction) var(--dp-motion-easing);
+  }}
+  .comparison-card:hover, .plan-card:hover {{
+    transform: translateY(-4px);
+    box-shadow: 0 12px 32px rgba(7,76,224,0.15);
+  }}
+
+  /* Primary button pulse on load */
+  .btn-primary {{
+    animation: pulseAccent 2s ease-in-out 1s 2;
+  }}
+
+  /* Ruled strip facts */
+  .ruled-strip .stat-item {{
+    animation: fadeUp 0.5s var(--dp-motion-easing) both;
+  }}
+  .ruled-strip .stat-item:nth-child(1) {{ animation-delay: 0.05s; }}
+  .ruled-strip .stat-item:nth-child(2) {{ animation-delay: 0.12s; }}
+  .ruled-strip .stat-item:nth-child(3) {{ animation-delay: 0.19s; }}
+  .ruled-strip .stat-item:nth-child(4) {{ animation-delay: 0.26s; }}
+  .ruled-strip .stat-item:nth-child(5) {{ animation-delay: 0.33s; }}
+
+  /* Scan form input focus glow */
+  .scan-input:focus, input:focus, textarea:focus {{
+    transition: box-shadow var(--dp-motion-interaction) var(--dp-motion-easing),
+                border-color var(--dp-motion-interaction) var(--dp-motion-easing);
+    box-shadow: 0 0 0 3px rgba(7,76,224,0.18);
+  }}
+
+  /* Loader shimmer for async results */
+  .loading-shimmer {{
+    background: linear-gradient(90deg,
+      var(--dp-color-ground-muted) 25%,
+      rgba(7,76,224,0.06) 50%,
+      var(--dp-color-ground-muted) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s infinite;
+    border-radius: 6px;
+    height: 20px;
+  }}
+}}
+
+/* Intersection Observer — reveal on scroll */
+.reveal {{
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.55s var(--dp-motion-easing), transform 0.55s var(--dp-motion-easing);
+}}
+.reveal.visible {{
+  opacity: 1;
+  transform: translateY(0);
+}}
+@media (prefers-reduced-motion: reduce) {{
+  .reveal {{ opacity: 1; transform: none; transition: none; }}
+}}
+
+</style>
+"""
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -40,118 +778,483 @@ def index():
             "SELECT payload FROM reports WHERE kind='aeo_funnel' ORDER BY id DESC LIMIT 5"
         ).fetchall()
         funnel_els = "".join(
-            f"<li>{_json.loads(f['payload'])['name']}: overall {_json.loads(f['payload'])['overall_score']}/100 "
-            f"({', '.join(f'{k}:{_json.loads(f['payload'])['stages'][k]['score']}' for k in ('found','answered','cited','recommended','chosen'))})</li>"
+            f"<li><b>{_json.loads(f['payload'])['name']}</b>: {_json.loads(f['payload'])['overall_score']}/100 "
+            f"<span style='color:var(--dp-color-ink-secondary);font-size:12px'>({', '.join(f'{k}:{_json.loads(f["payload"])["stages"][k]["score"]}' for k in ('found','answered','cited','recommended','chosen'))})</span></li>"
             for f in funnel_rows
         )
         auto_row = conn.execute(
             "SELECT payload FROM reports WHERE kind='autopilot_execution' ORDER BY id DESC LIMIT 1"
         ).fetchone()
         auto_data = _json.loads(auto_row["payload"]) if auto_row else None
+
     rows = "".join(
-        f"<tr><td>{j['id']}</td><td>{j['kind']}</td><td>{j['status']}</td><td>{j['started_at']}</td></tr>"
+        f"<tr><td><code>{j['id']}</code></td><td><b>{j['kind']}</b></td><td><span class='status-pill status-{'done' if j['status']=='done' else 'running'}'>{j['status']}</span></td><td style='color:var(--dp-color-on-field-secondary)'>{j['started_at']}</td></tr>"
         for j in jobs
-    )
-    dir_els = " · ".join(f"{d['status']}: {d['c']}" for d in dirs) or "no directory data"
-    report_els = "".join(f"<li><a href='/reports/{r['id']}'>{r['id']} {r['kind']} {r['created_at']}</a></li>" for r in reports)
+    ) or "<tr><td colspan=4 style='color:var(--dp-color-on-field-secondary)'>No recent background jobs</td></tr>"
+
+    dir_els = " · ".join(f"<b>{d['status']}</b>: {d['c']}" for d in dirs) or "no directory data"
+    report_els = "".join(f"<li><a href='/reports/{r['id']}' style='color:var(--dp-color-accent);text-decoration:none'><b>#{r['id']}</b> {r['kind']} <span style='color:var(--dp-color-ink-secondary);font-size:12px'>({r['created_at']})</span></a></li>" for r in reports) or "<li>No reports generated yet</li>"
+
     opp_els = "".join(
-        f"<tr><td>{o['type']}</td><td>{o['target'][:70]}</td><td>{o['impact']}</td><td>{o['effort']}</td><td><b>{o['score']}</b></td></tr>"
+        f"<tr><td><span style='font-weight:600;color:var(--dp-color-accent)'>{o['type']}</span></td><td><span style='color:var(--dp-color-ink-secondary)'>{o['target'][:75]}</span></td><td>{o['impact']}</td><td>{o['effort']}</td><td><span class='score-badge'>{o['score']}</span></td></tr>"
         for o in opps
-    ) or "<tr><td colspan=5>no opportunities - press Opps-refresh or configure GSC/DataForSEO</td></tr>"
-    sched_els = " · ".join(f"{s['name']}({s['kind']}/{s['interval_hours']}h:{s['last_status'] or 'never'})" for s in sched)
+    ) or "<tr><td colspan=5 style='text-align:center;padding:24px;color:var(--dp-color-ink-secondary)'>No pending opportunities in queue — click Opps-refresh or run Autopilot</td></tr>"
+
+    sched_els = " · ".join(f"<span><b>{s['name']}</b> ({s['kind']}/{s['interval_hours']}h: <span style='color:var(--dp-color-on-field-secondary)'>{s['last_status'] or 'never'}</span>)</span>" for s in sched) or "no schedules registered"
+
     value_els = (
-        f"Semrush Pro: ${value_summary['semrush_pro_per_month']}/mo → SEOForge stack: ${value_summary['seoforge_stack_total']}/mo "
-        f"(save ${value_summary['savings_usd_month']}/mo)"
+        f"Semrush Pro: <b>${value_summary['semrush_pro_per_month']}/mo</b> → Rankra: <b>${value_summary['seoforge_stack_total']}/mo</b> "
+        f"<span style='color:var(--dp-color-accent);font-weight:700'>(save ${value_summary['savings_usd_month']}/mo, {value_summary['savings_pct']}%)</span>"
         if value_summary
-        else "run the <em>save-value</em> button once"
+        else "Run the <em>Value report</em> check to compute stack savings"
     )
+
     if pref:
         e = pref["eligible"]
         pref_stat = (
-            f"fresh content: {'yes' if e['publishes_fresh_content'] else 'NO - weekly cadence needed'} · "
-            f"button on site: {'yes' if e['button_on_site'] else 'no'}"
+            f"Fresh content: {'✅ yes' if e['publishes_fresh_content'] else '❌ weekly cadence needed'} · "
+            f"Button on site: {'✅ yes' if e['button_on_site'] else '❌ not detected'}"
         )
         pref_els = "".join(f"<li>{c}</li>" for c in pref["checklist"])
     else:
-        pref_stat = "not audited yet"
-        pref_els = "<li>run <em>Preferred Sources</em> — Google's newest free lever (Top Stories + AI Overviews/AI Mode badge, 2× CTR)</li>"
+        pref_stat = "Not audited yet"
+        pref_els = "<li>Run <b>Preferred Sources</b> check — Google's newest free lever (Top Stories + AI Overviews/AI Mode badge, ~2× CTR)</li>"
 
     if auto_data and "diagnose" in auto_data:
         diag = auto_data["diagnose"]
         scores = diag.get("scores", {})
         overall = diag.get("overall_score", 0)
-        auto_els = f"""
-<div style="background:#0f172a;color:#f8fafc;padding:18px 20px;border-radius:10px;margin:18px 0">
-  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap">
+        auto_passage = f"""
+<div class="dark-passage">
+  <div class="dark-header">
     <div>
-      <span style="font-size:22px;font-weight:bold;color:#38bdf8">⚡ Visibility Score: {overall}/100</span>
-      <div style="margin-top:6px;color:#94a3b8">
-        SEO: <b>{scores.get('seo', {}).get('score', 'N/A')}</b> ·
-        AEO: <b>{scores.get('aeo', {}).get('score', 'N/A')}</b> ·
-        GEO: <b>{scores.get('geo', {}).get('score', 'N/A')}</b> ·
-        AAO: <b>{scores.get('aao', {}).get('score', 'N/A')}</b>
+      <div style="font-size:12px;font-weight:700;color:#5b8df7;letter-spacing:0.06em;text-transform:uppercase">4-Engine Autopilot Diagnostic</div>
+      <h2 style="margin-top:4px">⚡ Overall Visibility Score: {overall}/100</h2>
+      <p class="dark-sub">Diagnosed across traditional search, generative engines, and assistive shopping agents.</p>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <form method="post" action="/run/autopilot" style="display:inline"><button class="btn btn-primary">🚀 Re-Run Autopilot</button></form>
+      <a href="/export/bundle" class="btn btn-success">📦 Download Fix ZIP</a>
+    </div>
+  </div>
+
+  <div class="score-cards-grid">
+    <div class="score-card-item">
+      <div class="score-title">SEO (Crawl & Speed)</div>
+      <div class="score-val">{scores.get('seo', {}).get('score', 'N/A')}<span style="font-size:14px;color:#8f9ba8">/100</span></div>
+    </div>
+    <div class="score-card-item">
+      <div class="score-title">AEO (Questions & Answers)</div>
+      <div class="score-val">{scores.get('aeo', {}).get('score', 'N/A')}<span style="font-size:14px;color:#8f9ba8">/100</span></div>
+    </div>
+    <div class="score-card-item">
+      <div class="score-title">GEO (ChatGPT & Citations)</div>
+      <div class="score-val">{scores.get('geo', {}).get('score', 'N/A')}<span style="font-size:14px;color:#8f9ba8">/100</span></div>
+    </div>
+    <div class="score-card-item">
+      <div class="score-title">AAO (Buying Agents & Schema)</div>
+      <div class="score-val">{scores.get('aao', {}).get('score', 'N/A')}<span style="font-size:14px;color:#8f9ba8">/100</span></div>
+    </div>
+  </div>
+
+  <div class="action-toolbar">
+    <form method="post" action="/run/crawl" style="display:inline"><button class="btn btn-toolbar">Crawl</button></form>
+    <form method="post" action="/run/audit" style="display:inline"><button class="btn btn-toolbar">Full Audit</button></form>
+    <form method="post" action="/run/opps" style="display:inline"><button class="btn btn-toolbar">Opps Refresh</button></form>
+    <form method="post" action="/run/delta" style="display:inline"><button class="btn btn-toolbar">GSC Delta</button></form>
+    <form method="post" action="/run/links" style="display:inline"><button class="btn btn-toolbar">Internal Links</button></form>
+    <form method="post" action="/run/content" style="display:inline"><button class="btn btn-toolbar">PAA Plan</button></form>
+    <form method="post" action="/run/onpage" style="display:inline"><button class="btn btn-toolbar">On-Page</button></form>
+    <form method="post" action="/run/technical" style="display:inline"><button class="btn btn-toolbar">Technical</button></form>
+    <form method="post" action="/run/preferred" style="display:inline"><button class="btn btn-toolbar">Preferred Sources</button></form>
+    <form method="post" action="/run/research" style="display:inline"><button class="btn btn-toolbar">Keywords</button></form>
+    <form method="post" action="/run/facets" style="display:inline"><button class="btn btn-toolbar">Facets</button></form>
+    <form method="post" action="/run/value" style="display:inline"><button class="btn btn-toolbar">Value vs Semrush</button></form>
+  </div>
+</div>
+"""
+    else:
+        auto_passage = f"""
+<div class="dark-passage">
+  <div class="dark-header">
+    <div>
+      <div style="font-size:12px;font-weight:700;color:#5b8df7;letter-spacing:0.06em;text-transform:uppercase">Autonomous Execution Engine</div>
+      <h2 style="margin-top:4px">⚡ 4-Engine Search & AI Visibility Loop</h2>
+      <p class="dark-sub">One-click discovery, 4-engine diagnosis, fix bundle generation, directory submission, and search indexing.</p>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <form method="post" action="/run/autopilot" style="display:inline"><button class="btn btn-primary">🚀 Run Complete Autopilot</button></form>
+      <a href="/export/bundle" class="btn btn-secondary" style="color:var(--dp-color-on-field);border-color:#353b47">📦 Generate Fix ZIP</a>
+    </div>
+  </div>
+
+  <div class="action-toolbar">
+    <form method="post" action="/run/crawl" style="display:inline"><button class="btn btn-toolbar">Crawl</button></form>
+    <form method="post" action="/run/audit" style="display:inline"><button class="btn btn-toolbar">Full Audit</button></form>
+    <form method="post" action="/run/opps" style="display:inline"><button class="btn btn-toolbar">Opps Refresh</button></form>
+    <form method="post" action="/run/delta" style="display:inline"><button class="btn btn-toolbar">GSC Delta</button></form>
+    <form method="post" action="/run/links" style="display:inline"><button class="btn btn-toolbar">Internal Links</button></form>
+    <form method="post" action="/run/content" style="display:inline"><button class="btn btn-toolbar">PAA Plan</button></form>
+    <form method="post" action="/run/onpage" style="display:inline"><button class="btn btn-toolbar">On-Page</button></form>
+    <form method="post" action="/run/technical" style="display:inline"><button class="btn btn-toolbar">Technical</button></form>
+    <form method="post" action="/run/preferred" style="display:inline"><button class="btn btn-toolbar">Preferred Sources</button></form>
+    <form method="post" action="/run/research" style="display:inline"><button class="btn btn-toolbar">Keywords</button></form>
+    <form method="post" action="/run/facets" style="display:inline"><button class="btn btn-toolbar">Facets</button></form>
+    <form method="post" action="/run/value" style="display:inline"><button class="btn btn-toolbar">Value vs Semrush</button></form>
+  </div>
+</div>
+"""
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rankra — Autonomous SEO, AEO, GEO & AAO Engine</title>
+  {DESIGN_SYSTEM_HEAD}
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a href="/" class="brand">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="32" height="32" aria-hidden="true" style="flex-shrink:0">
+          <path fill-rule="evenodd" fill="currentColor" d="M 48 40 L 48 216 L 76 216 L 76 160 L 116 160 L 158 216 L 194 216 L 148 156 C 178 148 196 126 196 100 C 196 68 170 40 132 40 Z M 76 68 L 130 68 C 150 68 166 82 166 100 C 166 118 150 132 130 132 L 76 132 Z"/>
+          <polygon points="122,160 136,160 200,216 186,216" fill="#074ce0"/>
+        </svg>
+        <span>Rankra</span>
+        <span class="accent-dot"></span>
+        <span class="badge-pill">v1.0</span>
+      </a>
+      <div class="nav-links">
+        <a href="/scan" class="nav-link">Free Scanner</a>
+        <a href="/leads" class="nav-link">Leads</a>
+        <a href="/export/bundle" class="btn btn-primary" style="font-size:13px;padding:6px 14px">Get Fix Bundle</a>
       </div>
     </div>
-    <div style="margin-top:10px">
-      <form method=post action=/run/autopilot style=display:inline><button style="background:#38bdf8;color:#0f172a;font-weight:bold;padding:8px 16px;border:none;border-radius:6px;cursor:pointer">🚀 Re-Run Autopilot</button></form>
-      <a href=/export/bundle style="display:inline-block;background:#22c55e;color:#fff;font-weight:bold;padding:8px 16px;border-radius:6px;text-decoration:none;margin-left:6px">📦 Download Fix ZIP</a>
-    </div>
-  </div>
-</div>"""
-    else:
-        auto_els = """
-<div style="background:#0f172a;color:#f8fafc;padding:18px 20px;border-radius:10px;margin:18px 0">
-  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap">
-    <div>
-      <span style="font-size:20px;font-weight:bold;color:#38bdf8">⚡ Autonomous Execution Engine</span>
-      <div style="margin-top:4px;color:#94a3b8">One-click SEO + AEO + GEO + AAO diagnosis, fix bundle generation, directory submission, and search push.</div>
-    </div>
-    <div style="margin-top:10px">
-      <form method=post action=/run/autopilot style=display:inline><button style="background:#38bdf8;color:#0f172a;font-weight:bold;padding:8px 16px;border:none;border-radius:6px;cursor:pointer">🚀 Run Complete Autopilot</button></form>
-      <a href=/export/bundle style="display:inline-block;background:#22c55e;color:#fff;font-weight:bold;padding:8px 16px;border-radius:6px;text-decoration:none;margin-left:6px">📦 Generate & Download Fix ZIP</a>
-    </div>
-  </div>
-</div>"""
+  </header>
 
-    return f"""<html><head><meta charset=utf-8><title>SEOForge</title>
-<style>body{{font-family:ui-monospace;font-size:14px;max-width:900px;margin:30px auto}}
-table{{border-collapse:collapse}}td{{border:1px solid #ccc;padding:4px 10px}}
-button{{padding:6px 14px;margin:4px 2px}}</style></head><body>
-<h1>SEOForge</h1>
-<p>{settings.site_url} — pages: {pages_n} · PAA questions: {paa_n}<br>{dir_els}</p>
-{auto_els}
-<p>
-<form method=post action=/run/crawl style=display:inline><button>Crawl</button></form>
-<form method=post action=/run/facets style=display:inline><button>Facets</button></form>
-<form method=post action=/run/links style=display:inline><button>Internal links</button></form>
-<form method=post action=/run/content style=display:inline><button>PAA plan</button></form>
-<form method=post action=/run/audit style=display:inline><button>Full audit</button></form>
-<form method=post action=/run/opps style=display:inline><button>Opps-refresh</button></form>
-<form method=post action=/run/delta style=display:inline><button>GSC delta</button></form>
-<form method=post action=/run/value style=display:inline><button>Value report</button></form>
-<form method=post action=/run/preferred style=display:inline><button>Preferred Sources</button></form>
-<form method=post action=/run/research style=display:inline><button>Keyword research</button></form>
-<form method=post action=/run/onpage style=display:inline><button>On-page audit</button></form>
-<form method=post action=/run/technical style=display:inline><button>Technical audit</button></form>
-</p>
-<p><b>Cost:</b> {value_els}</p>
-<p><b>Preferred Sources</b> (Google's newest free lever — Top Stories + AI Overviews/AI Mode badge, 2× CTR): {pref_stat}</p>
-<ul>{pref_els}</ul>
-<p><b>AEO funnel per category</b> (found → answered → cited → recommended → chosen):</p>
-<ul>{funnel_els or '<li>run <code>aeo &lt;category&gt;</code> or the MCP tool aeo_funnel</li>'}</ul>
-<h2>Work queue (impact/effort scored)</h2>
-<table><tr><th>type</th><th>target</th><th>impact</th><th>effort</th><th>score</th></tr>{opp_els}</table>
-<p><b>Schedule:</b> {sched_els}</p>
-<h2>Jobs</h2><table><tr><th>id</th><th>kind</th><th>status</th><th>started</th></tr>{rows}</table>
-<h2>Reports</h2><ul>{report_els}</ul>
-<h2>Exports</h2>
-<ul><li><a href=/export/bundle><b>fix_bundle.zip (Complete AI & SEO Fix Package)</b></a></li>
-<li><a href=/export/paa>paa_build_list.csv</a></li>
-<li><a href=/export/tracker>backlink_tracker.csv</a></li>
-<li><a href=/export/feed>merchant_center.xml</a></li></ul>
-</body></html>"""
+  <main class="container">
+    <!-- Hero (1.45:1 Layout Split) -->
+    <section class="hero-split">
+      <div>
+        <div class="hero-eyebrow">All-in-One Optimization Engine</div>
+        <h1 class="hero-title">Be Found, Answered, Cited, and Chosen by AI Search.</h1>
+        <p class="hero-desc">
+          The autonomous execution suite for modern brands. We audit traditional search, generative engines (ChatGPT & Claude), and AI buying agents—and output ready-to-merge code fixes.
+        </p>
+        <div class="hero-actions">
+          <form method="post" action="/run/autopilot" style="display:inline">
+            <button class="btn btn-primary">⚡ Run Complete Autopilot</button>
+          </form>
+          <a href="/export/bundle" class="btn btn-secondary">📦 Download Fix ZIP</a>
+          <a href="/scan" class="btn btn-secondary">🔍 Free Public Scanner</a>
+        </div>
+      </div>
 
+      <div class="hero-diagram" aria-label="Rankra converging data plane diagram">
+        <div class="diagram-stage">
+          <div class="diagram-inputs">
+            <div class="diagram-tile"><span class="tile-icon"></span>GSC Search Data</div>
+            <div class="diagram-tile"><span class="tile-icon"></span>Crawl & Link Graph</div>
+            <div class="diagram-tile"><span class="tile-icon"></span>PAA Intent Tree</div>
+            <div class="diagram-tile"><span class="tile-icon"></span>AI Bot Edge Ingest</div>
+          </div>
+          
+          <div class="diagram-center">
+            <div class="engine-title">Rankra Core Hub</div>
+            <div class="engine-sub">Cross-Source Opportunity Scoring</div>
+          </div>
 
+          <div class="diagram-outputs">
+            <div class="diagram-tile-out">⚡ Fix Bundle (ZIP / PR)</div>
+            <div class="diagram-tile-out">🚀 75-Dir Auto Submissions</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ruled Strip Below Hero -->
+    <div class="ruled-strip">
+      <div class="fact-item">
+        <span class="fact-label">Target Website</span>
+        <span class="fact-value">{settings.site_url}</span>
+      </div>
+      <div class="fact-item">
+        <span class="fact-label">Pages Crawled</span>
+        <span class="fact-value">{pages_n}</span>
+      </div>
+      <div class="fact-item">
+        <span class="fact-label">PAA Question Database</span>
+        <span class="fact-value">{paa_n}</span>
+      </div>
+      <div class="fact-item">
+        <span class="fact-label">Directory Tracker</span>
+        <span class="fact-value">{dir_els}</span>
+      </div>
+    </div>
+
+    <!-- Substantial Dark Passage 1: Autonomous Diagnostics & Action Toolbar -->
+    {auto_passage}
+
+    <!-- Pale-Grey Field: Value & Intelligence Grid -->
+    <section class="pale-field">
+      <div style="font-size:12px;font-weight:700;color:var(--dp-color-accent);letter-spacing:0.06em;text-transform:uppercase">Intelligence & Competitive Advantage</div>
+      <h2 style="font-size:26px;margin:4px 0 16px 0">Cross-Platform Search Intelligence</h2>
+      <p style="color:var(--dp-color-ink-secondary);font-size:15px;max-width:700px">Continuous evaluation across Google Preferred Sources, category-wise AEO funnels, and market cost displacement.</p>
+      
+      <div class="cards-3col">
+        <div class="editorial-card">
+          <h3>Value vs Semrush</h3>
+          <p>{value_els}</p>
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--dp-color-rule);font-size:12px;color:var(--dp-color-ink-secondary)">
+            Replaces 9 separate subscriptions with autonomous execution code drops.
+          </div>
+        </div>
+
+        <div class="editorial-card">
+          <h3>Google Preferred Sources</h3>
+          <p><b>Status:</b> {pref_stat}</p>
+          <p style="margin-top:8px;font-size:13px;color:var(--dp-color-ink-secondary)">Google's 2026 lever: adds Preferred badge to Top Stories & AI Overviews (~2× CTR).</p>
+          <ul>{pref_els}</ul>
+        </div>
+
+        <div class="editorial-card">
+          <h3>AEO Funnel by Category</h3>
+          <p>be found → be answered → be cited → be recommended → be chosen:</p>
+          <ul>{funnel_els or '<li>Run <code>aeo &lt;category&gt;</code> to score commercial categories.</li>'}</ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- White Panel: Scored Work Queue -->
+    <section class="white-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+        <div>
+          <h2>Work Queue (Impact ÷ Effort Scored)</h2>
+          <p style="color:var(--dp-color-ink-secondary);font-size:14px">Synthesized from GSC striking distance, crawl gaps, PAA trees, and AI citation benchmarks.</p>
+        </div>
+        <form method="post" action="/run/opps" style="display:inline">
+          <button class="btn btn-secondary">⚡ Recompute Queue</button>
+        </form>
+      </div>
+
+      <table class="dp-table">
+        <thead>
+          <tr>
+            <th>Type</th>
+            <th>Target</th>
+            <th>Impact</th>
+            <th>Effort</th>
+            <th>Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {opp_els}
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Output Assets & Exports -->
+    <section class="white-panel" style="margin-top:-10px">
+      <h2>Generated Code & Distribution Assets</h2>
+      <p style="color:var(--dp-color-ink-secondary);font-size:14px">One-click downloads of synthesized schemas, content briefs, backlink targets, and shopping feeds.</p>
+      
+      <div class="exports-grid">
+        <a href="/export/bundle" class="export-card">
+          <div class="export-name">📦 Fix Bundle ZIP</div>
+          <div class="export-desc">Complete code drops: llms-full.txt, schemas, robots.txt, briefs</div>
+        </a>
+        <a href="/export/paa" class="export-card">
+          <div class="export-name">📄 PAA Build List</div>
+          <div class="export-desc">CSV of buyer questions mapped into page briefs</div>
+        </a>
+        <a href="/export/tracker" class="export-card">
+          <div class="export-name">🌐 Directory Tracker</div>
+          <div class="export-desc">75 startup & AI directory submission status</div>
+        </a>
+        <a href="/export/feed" class="export-card">
+          <div class="export-name">🛒 Merchant Feed</div>
+          <div class="export-desc">Google Merchant Center XML for AI shopping agents</div>
+        </a>
+      </div>
+    </section>
+
+    <!-- Substantial Dark Passage 2: System Status & Recent Execution Logs -->
+    <footer class="dark-closing">
+      <h2>System Status & Execution Log</h2>
+      <p style="color:var(--dp-color-on-field-secondary);font-size:14px;margin-bottom:16px"><b>Automation Schedule:</b> {sched_els}</p>
+
+      <table class="dark-table">
+        <thead>
+          <tr>
+            <th>Job ID</th>
+            <th>Task Kind</th>
+            <th>Status</th>
+            <th>Timestamp</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows}
+        </tbody>
+      </table>
+
+      <div style="margin-top:28px;padding-top:20px;border-top:1px solid #282f3c;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+        <div style="font-size:13px;color:var(--dp-color-on-field-secondary)">
+          Rankra Engine · Connectable via FastMCP (105 Tools) to Codex, Claude Code & ChatGPT
+        </div>
+        <div>
+          <a href="/scan" style="color:#5b8df7;font-size:13px;text-decoration:none;margin-right:16px">Public Scanner</a>
+          <a href="/leads" style="color:#5b8df7;font-size:13px;text-decoration:none">View Leads</a>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+<script>
+/* ============================================================
+   Rankra Dashboard Animations — vanilla JS, no deps
+   ============================================================ */
+(function () {{
+  'use strict';
+
+  /* ---- 1. Counter animation for score/metric values ---- */
+  function animateCounter(el) {{
+    var raw = el.textContent.trim().replace(/[^0-9.]/g, '');
+    var target = parseFloat(raw);
+    if (isNaN(target) || target === 0) return;
+    var suffix = el.textContent.trim().replace(/[0-9.]/g, '');
+    var start = 0;
+    var duration = 900;
+    var startTime = null;
+    function easeOut(t) {{ return 1 - Math.pow(1 - t, 3); }}
+    function step(timestamp) {{
+      if (!startTime) startTime = timestamp;
+      var progress = Math.min((timestamp - startTime) / duration, 1);
+      var current = start + (target - start) * easeOut(progress);
+      var decimals = raw.includes('.') ? raw.split('.')[1].length : 0;
+      el.textContent = current.toFixed(decimals) + suffix;
+      if (progress < 1) requestAnimationFrame(step);
+    }}
+    requestAnimationFrame(step);
+  }}
+
+  /* ---- 2. Intersection Observer for scroll reveals ---- */
+  var prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (!prefersReduced && 'IntersectionObserver' in window) {{
+    /* Add .reveal to sections that should animate on scroll */
+    var revealSelectors = [
+      '.section-header', '.editorial-card', '.process-step',
+      '.benefit-item', '.comparison-card', '.plan-card',
+      '.faq-item', '.score-card', '.feature-card'
+    ];
+    revealSelectors.forEach(function(sel) {{
+      document.querySelectorAll(sel).forEach(function(el) {{
+        el.classList.add('reveal');
+      }});
+    }});
+
+    var observer = new IntersectionObserver(function(entries) {{
+      entries.forEach(function(entry) {{
+        if (entry.isIntersecting) {{
+          entry.target.classList.add('visible');
+          observer.unobserve(entry.target);
+        }}
+      }});
+    }}, {{ threshold: 0.12, rootMargin: '0px 0px -40px 0px' }});
+
+    document.querySelectorAll('.reveal').forEach(function(el) {{
+      observer.observe(el);
+    }});
+
+    /* Counter animation for score/metric values on first intersection */
+    var counterObserver = new IntersectionObserver(function(entries) {{
+      entries.forEach(function(entry) {{
+        if (entry.isIntersecting) {{
+          animateCounter(entry.target);
+          counterObserver.unobserve(entry.target);
+        }}
+      }});
+    }}, {{ threshold: 0.5 }});
+
+    document.querySelectorAll('.score-value, .metric-value, .stat-number').forEach(function(el) {{
+      counterObserver.observe(el);
+    }});
+  }}
+
+  /* ---- 3. Hero diagram nodes — staggered entrance ---- */
+  if (!prefersReduced) {{
+    var diagramNodes = document.querySelectorAll('.diagram-node, .hero-node, .orbit-tile');
+    diagramNodes.forEach(function(node, i) {{
+      node.style.opacity = '0';
+      node.style.transform = 'scale(0.7)';
+      node.style.transition = 'opacity 0.4s ease-out, transform 0.4s ease-out';
+      setTimeout(function() {{
+        node.style.opacity = '1';
+        node.style.transform = 'scale(1)';
+      }}, 200 + i * 80);
+    }});
+  }}
+
+  /* ---- 4. Work queue / table row slide-in ---- */
+  if (!prefersReduced) {{
+    var rows = document.querySelectorAll('.work-queue-row, .table tbody tr');
+    rows.forEach(function(row, i) {{
+      row.style.opacity = '0';
+      row.style.transform = 'translateX(16px)';
+      row.style.transition = 'opacity 0.35s ease-out, transform 0.35s ease-out';
+      setTimeout(function() {{
+        row.style.opacity = '1';
+        row.style.transform = 'translateX(0)';
+      }}, 80 + i * 50);
+    }});
+  }}
+
+  /* ---- 5. Button hover lift (JS-enhanced for touch/click) ---- */
+  document.querySelectorAll('.btn').forEach(function(btn) {{
+    btn.addEventListener('mousedown', function() {{
+      if (!prefersReduced) this.style.transform = 'translateY(1px) scale(0.99)';
+    }});
+    btn.addEventListener('mouseup', function() {{
+      this.style.transform = '';
+    }});
+    btn.addEventListener('mouseleave', function() {{
+      this.style.transform = '';
+    }});
+  }});
+
+  /* ---- 6. Scan form — animated result reveal ---- */
+  var scanForm = document.querySelector('form[action="/scan"], #scan-form');
+  if (scanForm) {{
+    scanForm.addEventListener('submit', function() {{
+      var resultArea = document.querySelector('#scan-result, .scan-result');
+      if (resultArea) {{
+        resultArea.innerHTML = '<div class="loading-shimmer" style="margin:16px 0;"></div>' +
+          '<div class="loading-shimmer" style="margin:8px 0;width:75%;"></div>' +
+          '<div class="loading-shimmer" style="margin:8px 0;width:55%;"></div>';
+      }}
+    }});
+  }}
+
+  /* ---- 7. Nav scroll behaviour — add shadow on scroll ---- */
+  var nav = document.querySelector('nav, .site-nav, header nav');
+  if (nav) {{
+    var scrollHandler = function() {{
+      if (window.scrollY > 8) {{
+        nav.style.boxShadow = '0 2px 16px rgba(22,25,31,0.08)';
+        nav.style.transition = 'box-shadow 0.2s ease';
+      }} else {{
+        nav.style.boxShadow = '';
+      }}
+    }};
+    window.addEventListener('scroll', scrollHandler, {{ passive: true }});
+  }}
+
+}})();
+</script>
+
+</body>
+</html>"""
 @app.post("/run/{kind}")
 def run_job(kind: str):
     fns = {
@@ -299,56 +1402,77 @@ def exports(kind: str):
 
 @app.get("/scan", response_class=HTMLResponse)
 def scan_page():
-    return """<!DOCTYPE html>
+    return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Free AI Visibility Audit — SEOForge</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #090d16; color: #f8fafc; line-height: 1.5; padding: 40px 20px; }
-    .container { max-width: 680px; margin: 0 auto; }
-    .badge { display: inline-block; background: #1e293b; color: #38bdf8; border: 1px solid #38bdf844; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; margin-bottom: 20px; }
-    h1 { font-size: 36px; line-height: 1.2; font-weight: 800; margin-bottom: 16px; letter-spacing: -0.5px; }
-    h1 span { color: #38bdf8; }
-    p.sub { font-size: 18px; color: #94a3b8; margin-bottom: 32px; }
-    .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 28px; }
-    label { display: block; font-size: 14px; font-weight: 600; color: #cbd5e1; margin-bottom: 6px; }
-    input[type=text], input[type=email] { width: 100%; padding: 12px 14px; background: #1e293b; border: 1px solid #334155; border-radius: 8px; color: #fff; font-size: 15px; margin-bottom: 18px; outline: none; }
-    input:focus { border-color: #38bdf8; }
-    button.btn { width: 100%; background: #38bdf8; color: #090d16; font-size: 16px; font-weight: 700; padding: 14px; border: none; border-radius: 8px; cursor: pointer; transition: background 0.2s; }
-    button.btn:hover { background: #7dd3fc; }
-    .features { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 28px; }
-    .feat { background: #1e293b44; border: 1px solid #1e293b; padding: 14px; border-radius: 8px; font-size: 13px; color: #cbd5e1; }
-    .feat b { color: #38bdf8; display: block; margin-bottom: 4px; font-size: 14px; }
-  </style>
+  <title>Free AI Visibility Audit — Rankra</title>
+  {DESIGN_SYSTEM_HEAD}
 </head>
 <body>
-  <div class="container">
-    <div class="badge">AI Visibility Engine</div>
-    <h1>Is Your Brand Invisible to <span>ChatGPT & Google AI</span>?</h1>
-    <p class="sub">Traditional SEO tools only track blue links. We audit your site across SEO, AEO, GEO, and AAO in 15 seconds.</p>
-    
-    <div class="card">
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a href="/" class="brand">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="28" height="28" aria-hidden="true" style="flex-shrink:0">
+          <path fill-rule="evenodd" fill="currentColor" d="M 48 40 L 48 216 L 76 216 L 76 160 L 116 160 L 158 216 L 194 216 L 148 156 C 178 148 196 126 196 100 C 196 68 170 40 132 40 Z M 76 68 L 130 68 C 150 68 166 82 166 100 C 166 118 150 132 130 132 L 76 132 Z"/>
+          <polygon points="122,160 136,160 200,216 186,216" fill="#074ce0"/>
+        </svg>
+        <span>Rankra</span>
+        <span class="accent-dot"></span>
+        <span class="badge-pill">Scanner</span>
+      </a>
+      <div class="nav-links">
+        <a href="/" class="nav-link">Dashboard</a>
+        <a href="/export/bundle" class="btn btn-secondary" style="font-size:13px;padding:6px 14px">Fix Bundle</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="max-width:760px;padding-top:48px;padding-bottom:64px">
+    <div style="text-align:center;margin-bottom:32px">
+      <div class="hero-eyebrow">Zero-Friction AI Audit</div>
+      <h1 style="font-size:38px;margin-bottom:14px">Is Your Brand Invisible to <span style="color:var(--dp-color-accent)">ChatGPT & Google AI</span>?</h1>
+      <p style="color:var(--dp-color-ink-secondary);font-size:17px;max-width:620px;margin:0 auto">
+        Traditional SEO tools only track blue links. We audit your site across SEO, AEO, GEO, and AAO in 15 seconds.
+      </p>
+    </div>
+
+    <div class="card" style="padding:32px">
       <form method="POST" action="/scan">
-        <label for="url">Your Website URL</label>
-        <input type="text" id="url" name="url" placeholder="https://yourbrand.com" required>
-        
-        <label for="email">Work Email (to receive fix report)</label>
-        <input type="email" id="email" name="email" placeholder="you@company.com" required>
-        
-        <button type="submit" class="btn">🚀 Run Free 4-Engine Visibility Audit</button>
+        <div style="margin-bottom:20px">
+          <label for="url" style="display:block;font-size:14px;font-weight:600;margin-bottom:8px;color:var(--dp-color-ink)">Your Website URL</label>
+          <input type="text" id="url" name="url" placeholder="https://yourbrand.com" required style="width:100%;padding:12px 14px;background:var(--dp-color-ground);border:1px solid var(--dp-color-rule);border-radius:8px;font-size:15px;color:var(--dp-color-ink);font-family:inherit">
+        </div>
+
+        <div style="margin-bottom:24px">
+          <label for="email" style="display:block;font-size:14px;font-weight:600;margin-bottom:8px;color:var(--dp-color-ink)">Work Email (to receive your fix report)</label>
+          <input type="email" id="email" name="email" placeholder="you@company.com" required style="width:100%;padding:12px 14px;background:var(--dp-color-ground);border:1px solid var(--dp-color-rule);border-radius:8px;font-size:15px;color:var(--dp-color-ink);font-family:inherit">
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%;padding:14px;font-size:16px">🚀 Run Free 4-Engine Visibility Audit</button>
       </form>
     </div>
 
-    <div class="features">
-      <div class="feat"><b>1. SEO Score</b>Title, meta, speed, and 3-click link depth.</div>
-      <div class="feat"><b>2. AEO Score</b>People Also Ask demand & FAQPage schema.</div>
-      <div class="feat"><b>3. GEO Score</b>ChatGPT, Claude, and Perplexity citation audit.</div>
-      <div class="feat"><b>4. AAO Score</b>AI shopping bot extraction & price visibility.</div>
+    <div style="display:grid;grid-template-columns:repeat(2, 1fr);gap:14px;margin-top:28px">
+      <div class="card" style="padding:16px">
+        <b style="color:var(--dp-color-accent);display:block;margin-bottom:4px">1. SEO Score</b>
+        <span style="font-size:13px;color:var(--dp-color-ink-secondary)">Title, meta, speed, and 3-click link depth.</span>
+      </div>
+      <div class="card" style="padding:16px">
+        <b style="color:var(--dp-color-accent);display:block;margin-bottom:4px">2. AEO Score</b>
+        <span style="font-size:13px;color:var(--dp-color-ink-secondary)">People Also Ask demand & FAQPage schema.</span>
+      </div>
+      <div class="card" style="padding:16px">
+        <b style="color:var(--dp-color-accent);display:block;margin-bottom:4px">3. GEO Score</b>
+        <span style="font-size:13px;color:var(--dp-color-ink-secondary)">ChatGPT, Claude, and Perplexity citation audit.</span>
+      </div>
+      <div class="card" style="padding:16px">
+        <b style="color:var(--dp-color-accent);display:block;margin-bottom:4px">4. AAO Score</b>
+        <span style="font-size:13px;color:var(--dp-color-ink-secondary)">AI shopping bot extraction & price visibility.</span>
+      </div>
     </div>
-  </div>
+  </main>
 </body>
 </html>"""
 
@@ -376,45 +1500,62 @@ def run_scan(url: str = Form(...), email: str = Form(...)):
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Your Visibility Score: {overall}/100 — SEOForge</title>
-  <style>
-    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-    body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #090d16; color: #f8fafc; line-height: 1.5; padding: 40px 20px; }}
-    .container {{ max-width: 680px; margin: 0 auto; }}
-    .score-box {{ background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 32px; text-align: center; margin-bottom: 24px; }}
-    .score-circle {{ font-size: 56px; font-weight: 800; color: #38bdf8; margin: 10px 0; }}
-    .grid {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 24px 0; text-align: left; }}
-    .bar-item {{ background: #1e293b; padding: 14px; border-radius: 8px; }}
-    .bar-item b {{ display: block; font-size: 14px; margin-bottom: 6px; }}
-    .issues {{ background: #1e1b4b; border: 1px solid #3730a3; padding: 20px; border-radius: 8px; margin-bottom: 24px; }}
-    .cta-btn {{ display: block; width: 100%; background: #22c55e; color: #fff; text-align: center; font-size: 17px; font-weight: 700; padding: 16px; border-radius: 8px; text-decoration: none; }}
-    .cta-btn:hover {{ background: #16a34a; }}
-  </style>
+  <title>Your Visibility Score: {overall}/100 — Rankra</title>
+  {DESIGN_SYSTEM_HEAD}
 </head>
 <body>
-  <div class="container">
-    <div class="score-box">
-      <p style="color:#94a3b8">Visibility Audit for</p>
-      <h2 style="font-size:24px;margin-bottom:8px">{target}</h2>
-      <div class="score-circle">{overall}<span style="font-size:24px;color:#64748b">/100</span></div>
-      <p style="color:#cbd5e1">Diagnosed across traditional search, generative engines, and AI shopping assistants.</p>
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a href="/" class="brand">
+        <span>Rankra</span>
+        <span class="accent-dot"></span>
+        <span class="badge-pill">Audit Report</span>
+      </a>
+      <div class="nav-links">
+        <a href="/" class="nav-link">Dashboard</a>
+        <a href="/scan" class="nav-link">Scan Another</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="max-width:760px;padding-top:40px;padding-bottom:60px">
+    <div class="card" style="padding:36px;text-align:center;margin-bottom:24px">
+      <p style="font-size:14px;color:var(--dp-color-ink-secondary);text-transform:uppercase;letter-spacing:0.04em">Visibility Audit Report for</p>
+      <h2 style="font-size:26px;margin:6px 0 16px 0;word-break:break-all">{target}</h2>
       
-      <div class="grid">
-        <div class="bar-item"><b>SEO: {scores.get('seo', {}).get('score', 0)}/100</b>Search Engine Optimization</div>
-        <div class="bar-item"><b>AEO: {scores.get('aeo', {}).get('score', 0)}/100</b>Answer Engine (PAA)</div>
-        <div class="bar-item"><b>GEO: {scores.get('geo', {}).get('score', 0)}/100</b>Generative AI Citations</div>
-        <div class="bar-item"><b>AAO: {scores.get('aao', {}).get('score', 0)}/100</b>Assistive Shopping Agents</div>
+      <div style="font-family:'Host Grotesk',sans-serif;font-size:64px;font-weight:800;color:var(--dp-color-accent);line-height:1">
+        {overall}<span style="font-size:24px;color:var(--dp-color-ink-secondary)">/100</span>
+      </div>
+      <p style="color:var(--dp-color-ink-secondary);margin-top:10px;font-size:15px">Diagnosed across traditional search, generative engines, and AI shopping assistants.</p>
+
+      <div style="display:grid;grid-template-columns:repeat(2, 1fr);gap:12px;margin:28px 0 10px 0;text-align:left">
+        <div style="background:var(--dp-color-ground-muted);border:1px solid var(--dp-color-rule);padding:14px;border-radius:8px">
+          <b style="color:var(--dp-color-ink);display:block;margin-bottom:2px">SEO: {scores.get('seo', {}).get('score', 0)}/100</b>
+          <span style="font-size:13px;color:var(--dp-color-ink-secondary)">Search Engine Optimization</span>
+        </div>
+        <div style="background:var(--dp-color-ground-muted);border:1px solid var(--dp-color-rule);padding:14px;border-radius:8px">
+          <b style="color:var(--dp-color-ink);display:block;margin-bottom:2px">AEO: {scores.get('aeo', {}).get('score', 0)}/100</b>
+          <span style="font-size:13px;color:var(--dp-color-ink-secondary)">Answer Engine (PAA Intent)</span>
+        </div>
+        <div style="background:var(--dp-color-ground-muted);border:1px solid var(--dp-color-rule);padding:14px;border-radius:8px">
+          <b style="color:var(--dp-color-ink);display:block;margin-bottom:2px">GEO: {scores.get('geo', {}).get('score', 0)}/100</b>
+          <span style="font-size:13px;color:var(--dp-color-ink-secondary)">Generative Citations</span>
+        </div>
+        <div style="background:var(--dp-color-ground-muted);border:1px solid var(--dp-color-rule);padding:14px;border-radius:8px">
+          <b style="color:var(--dp-color-ink);display:block;margin-bottom:2px">AAO: {scores.get('aao', {}).get('score', 0)}/100</b>
+          <span style="font-size:13px;color:var(--dp-color-ink-secondary)">Assistive Shopping Agents</span>
+        </div>
       </div>
     </div>
 
-    <div class="issues">
-      <h3 style="color:#a5b4fc;margin-bottom:12px">🚨 Critical AI Visibility Roadblocks:</h3>
-      <ul style="padding-left:20px;color:#e0e7ff">{issue_items}</ul>
+    <div class="card" style="background:#fff4f4;border:1px solid #fed7d7;padding:24px;border-radius:12px;margin-bottom:24px">
+      <h3 style="color:#9b1c1c;font-size:18px;margin-bottom:12px">🚨 Critical AI Visibility Roadblocks:</h3>
+      <ul style="padding-left:20px;color:#771d1d;font-size:14px">{issue_items}</ul>
     </div>
 
-    <a href="/export/bundle" class="cta-btn">📦 Download Your Complete Fix Bundle (ZIP)</a>
-    <p style="text-align:center;font-size:13px;color:#64748b;margin-top:10px">Includes llms.txt, schema JSON-LD, robots directives, and Preferred Sources badge.</p>
-  </div>
+    <a href="/export/bundle" class="btn btn-primary" style="display:block;text-align:center;font-size:16px;padding:16px">📦 Download Your Complete Fix Bundle (ZIP)</a>
+    <p style="text-align:center;font-size:13px;color:var(--dp-color-ink-secondary);margin-top:12px">Includes llms-full.txt, schema JSON-LD, robots directives, and Preferred Sources badge.</p>
+  </main>
 </body>
 </html>"""
 

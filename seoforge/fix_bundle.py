@@ -153,32 +153,115 @@ def preferred_button_html() -> str:
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Google Preferred Sources Embed - {settings.brand_name}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Google Preferred Sources Embed — {settings.brand_name}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   <style>
-    body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; line-height: 1.6; }}
-    pre {{ background: #f4f4f5; padding: 16px; border-radius: 8px; overflow-x: auto; }}
-    .card {{ border: 1px solid #e4e4e7; border-radius: 8px; padding: 20px; margin-bottom: 24px; }}
-    .dark-preview {{ background: #18181b; color: #fff; padding: 20px; border-radius: 8px; margin-top: 10px; }}
+    :root {{
+      --dp-color-ground: #fcfcfd;
+      --dp-color-ink: #16191f;
+      --dp-color-ink-secondary: #454c58;
+      --dp-color-ground-muted: #f3f4f6;
+      --dp-color-rule: #dde0e6;
+      --dp-color-accent: #074ce0;
+      --dp-color-field: #16191f;
+      --dp-color-on-field: #fcfcfd;
+      --dp-color-panel: #ffffff;
+      --dp-radius-panel: 12px;
+    }}
+    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+    body {{
+      font-family: 'Instrument Sans', sans-serif;
+      background: var(--dp-color-ground);
+      color: var(--dp-color-ink);
+      line-height: 1.6;
+      padding: 40px 20px;
+    }}
+    .container {{ max-width: 840px; margin: 0 auto; }}
+    h1 {{
+      font-family: 'Host Grotesk', sans-serif;
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 12px;
+    }}
+    h2 {{
+      font-family: 'Host Grotesk', sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }}
+    p.lead {{
+      color: var(--dp-color-ink-secondary);
+      font-size: 16px;
+      margin-bottom: 28px;
+    }}
+    .badge {{
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--dp-color-accent);
+      background: #eef2ff;
+      border: 1px solid #d4deff;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }}
+    .card {{
+      background: var(--dp-color-panel);
+      border: 1px solid var(--dp-color-rule);
+      border-radius: var(--dp-radius-panel);
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 2px 8px rgba(22, 25, 31, 0.04);
+    }}
+    pre {{
+      background: var(--dp-color-ground-muted);
+      border: 1px solid var(--dp-color-rule);
+      padding: 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }}
+    .dark-preview {{
+      background: var(--dp-color-field);
+      color: var(--dp-color-on-field);
+      border-radius: 8px;
+      padding: 18px;
+      margin-top: 12px;
+    }}
   </style>
 </head>
 <body>
-  <h1>Google Preferred Sources Button Code</h1>
-  <p>Add this button to your homepage or article footers. When readers click it, your publication is added to their Google Preferred Sources (displaying badges in Top Stories, AI Overviews, and AI Mode).</p>
+  <div class="container">
+    <div class="badge">Google 2026 Search Lever</div>
+    <h1>Google Preferred Sources Button Code</h1>
+    <p class="lead">
+      Add this button to your homepage or article footers. When readers click it, your publication is added to their Google Preferred Sources (displaying <b>Preferred</b> badges in Top Stories, Google AI Overviews, and AI Mode, achieving ~2× higher CTR).
+    </p>
 
-  <div class="card">
-    <h2>1. Light Theme Embed (Standard)</h2>
-    <pre><code>{res.get('standard', '')}</code></pre>
-  </div>
+    <div class="card">
+      <h2>1. Light Theme Embed (Standard)</h2>
+      <p style="font-size:14px;color:var(--dp-color-ink-secondary);margin-bottom:10px">Paste where you want the button to appear:</p>
+      <pre><code>{res.get('standard', '')}</code></pre>
+    </div>
 
-  <div class="card">
-    <h2>2. Dark Theme Embed</h2>
-    <pre><code>{res_dark.get('standard', '')}</code></pre>
-  </div>
+    <div class="card">
+      <h2>2. Dark Theme Embed</h2>
+      <p style="font-size:14px;color:var(--dp-color-ink-secondary);margin-bottom:10px">For dark mode layouts and article footers:</p>
+      <pre><code>{res_dark.get('standard', '')}</code></pre>
+    </div>
 
-  <div class="card">
-    <h2>3. Direct Script Tags</h2>
-    <p>Include Google's Publisher JS in your head or footer:</p>
-    <pre><code>&lt;script async src="https://news.google.com/swg/js/v1/publisher.js"&gt;&lt;/script&gt;</code></pre>
+    <div class="card">
+      <h2>3. Direct Script Inclusion</h2>
+      <p style="font-size:14px;color:var(--dp-color-ink-secondary);margin-bottom:10px">Include Google's official Publisher JS in your site's <code>&lt;head&gt;</code>:</p>
+      <pre><code>&lt;script async src="https://news.google.com/swg/js/v1/publisher.js"&gt;&lt;/script&gt;</code></pre>
+    </div>
   </div>
 </body>
 </html>

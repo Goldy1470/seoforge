@@ -24,27 +24,30 @@ from . import db, serp_tracking as st
 from .config import settings
 
 TEMPLATE = """<!DOCTYPE html>
-<html><body style="margin:0;padding:0;background:#f4f5f7;">
+<html><body style="margin:0;padding:0;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#16191f;">
 <span style="display:none;">{{preheader}}</span>
-<div style="max-width:640px;margin:24px auto;font-family:Arial,Helvetica,sans-serif;background:#ffffff;border-radius:10px;">
-  <div style="padding:16px 24px;border-bottom:1px solid #eee;">
-    <b style="font-size:18px;">SEO Forge</b>
-    <span style="color:#888;font-size:12px;float:right;">{{currentDate}}</span>
+<div style="max-width:640px;margin:32px auto;background:#ffffff;border:1px solid #dde0e6;border-radius:12px;overflow:hidden;box-shadow:0 4px 16px rgba(22,25,31,0.06);">
+  <div style="padding:20px 28px;border-bottom:1px solid #dde0e6;background:#fcfcfd;display:flex;align-items:center;justify-content:space-between;">
+    <span style="font-size:19px;font-weight:800;color:#16191f;letter-spacing:-0.02em;">SEOForge <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#074ce0;margin-left:2px;"></span></span>
+    <span style="color:#454c58;font-size:12px;font-weight:600;">{{currentDate}}</span>
   </div>
-  <div style="padding:16px 24px;">
-    <h2 style="margin:0 0 4px;font-size:20px;">{{domainName}}</h2>
-    <p style="margin:0 0 12px;color:#555;font-size:13px;">
+  <div style="padding:24px 28px;">
+    <h2 style="margin:0 0 6px;font-size:22px;color:#16191f;font-weight:700;letter-spacing:-0.02em;">{{domainName}}</h2>
+    <p style="margin:0 0 18px;color:#454c58;font-size:14px;line-height:1.5;">
       {{keywordsCount}} tracked keywords. {{stat}}.
     </p>
-    <table style="width:100%;border-collapse:collapse;font-size:13px;" cellpadding="8">
-      <tr style="background:#fafafa;color:#777;text-align:left;">
-        <th>Keyword</th><th>Position</th><th>Best</th><th>Updated</th>
+    <table style="width:100%;border-collapse:collapse;font-size:13px;border:1px solid #dde0e6;border-radius:8px;overflow:hidden;" cellpadding="10">
+      <tr style="background:#f3f4f6;color:#454c58;text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:0.04em;">
+        <th style="border-bottom:1px solid #dde0e6;">Keyword</th>
+        <th style="border-bottom:1px solid #dde0e6;">Position</th>
+        <th style="border-bottom:1px solid #dde0e6;">Best</th>
+        <th style="border-bottom:1px solid #dde0e6;">Updated</th>
       </tr>
       {{keywordsTable}}
     </table>
   </div>
-  <div style="padding:12px 24px;border-top:1px solid #eee;color:#999;font-size:11px;">
-    Sent by <a href="{{appURL}}">{{appURL}}</a>
+  <div style="padding:16px 28px;border-top:1px solid #dde0e6;background:#fcfcfd;color:#454c58;font-size:12px;">
+    Sent by <a href="{{appURL}}" style="color:#074ce0;text-decoration:none;font-weight:600;">SEOForge</a> · Position Tracker Engine
   </div>
 </div>
 </body></html>

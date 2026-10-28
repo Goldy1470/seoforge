@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 256" width="520" height="256">
+  <title>Lumiq horizontal lockup C</title>
+  <rect width="520" height="256" fill="white"/>
+  <g transform="scale(0.43) translate(0,0)">
+    <rect x="64" y="48" width="44" height="160" rx="6" fill="#000000"/>
+    <rect x="64" y="164" width="128" height="44" rx="6" fill="#000000"/>
+    <rect x="108" y="128" width="36" height="36" rx="4" fill="white"/>
+    <circle cx="126" cy="146" r="8" fill="#074ce0"/>
+  </g>
+  <text x="130" y="168" font-size="96" font-weight="700" fill="#16191f"
+        font-family="'Host Grotesk', 'Arial Black', sans-serif"
+        letter-spacing="-3">lumiq</text>
+</svg>

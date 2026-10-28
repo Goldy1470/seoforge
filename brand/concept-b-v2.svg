@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Rankra logo concept B</title>
+  <rect width="256" height="256" fill="white"/>
+  <!-- Four arcs as filled expanded strokes (not stroke= attributes) -->
+  <!-- Top-left arm: bezier path expanded to a 14px wide band -->
+  <path fill="#000000" d="
+    M 40 40 C 68 68 108 108 122 122
+    L 134 110 C 120 96 80 56 52 28
+    Z
+  "/>
+  <!-- Top-right arm -->
+  <path fill="#000000" d="
+    M 216 40 C 188 68 148 108 134 122
+    L 122 110 C 136 96 176 56 204 28
+    Z
+  "/>
+  <!-- Bottom-left arm -->
+  <path fill="#000000" d="
+    M 40 216 C 68 188 108 148 122 134
+    L 134 146 C 120 160 80 200 52 228
+    Z
+  "/>
+  <!-- Bottom-right arm -->
+  <path fill="#000000" d="
+    M 216 216 C 188 188 148 148 134 134
+    L 122 146 C 136 160 176 200 204 228
+    Z
+  "/>
+  <!-- Center cite point — electric blue -->
+  <circle cx="128" cy="128" r="16" fill="#074ce0"/>
+  <!-- Real hole using clip or inner circle in white for preview; for production use fill-rule evenodd mask -->
+  <circle cx="128" cy="128" r="7" fill="white"/>
+</svg>

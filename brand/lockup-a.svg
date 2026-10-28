@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 256" width="520" height="256">
+  <title>Rankra horizontal lockup A</title>
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@700&amp;display=swap');
+      text { font-family: 'Host Grotesk', 'Arial Black', sans-serif; }
+    </style>
+  </defs>
+  <rect width="520" height="256" fill="white"/>
+  <!-- Symbol (scaled to ~100px) -->
+  <g transform="scale(0.43) translate(0,0)">
+    <path fill-rule="evenodd" fill="#000000" d="
+      M 48 40 L 48 216 L 76 216 L 76 160 L 116 160 L 158 216 L 194 216 L 148 156
+      C 178 148 196 126 196 100 C 196 68 170 40 132 40 Z
+      M 76 68 L 130 68 C 150 68 166 82 166 100 C 166 118 150 132 130 132 L 76 132 Z
+    "/>
+    <polygon points="122,160 136,160 200,216 186,216" fill="#074ce0"/>
+  </g>
+  <!-- Wordmark -->
+  <text x="130" y="168" font-size="96" font-weight="700" fill="#16191f"
+        font-family="'Host Grotesk', 'Arial Black', sans-serif"
+        letter-spacing="-3">rankra</text>
+</svg>

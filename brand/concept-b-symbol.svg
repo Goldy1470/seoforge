@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Concept B: "Aevio" — Four arcs converging to a cite point (4 engines → 1 answer) -->
+  <rect width="256" height="256" fill="white"/>
+
+  <!-- Arc from top-left -->
+  <path d="M 48 48 Q 80 80 128 128" fill="none" stroke="#000000" stroke-width="14" stroke-linecap="round"/>
+  <!-- Arc from top-right -->
+  <path d="M 208 48 Q 176 80 128 128" fill="none" stroke="#000000" stroke-width="14" stroke-linecap="round"/>
+  <!-- Arc from bottom-left -->
+  <path d="M 48 208 Q 80 176 128 128" fill="none" stroke="#000000" stroke-width="14" stroke-linecap="round"/>
+  <!-- Arc from bottom-right -->
+  <path d="M 208 208 Q 176 176 128 128" fill="none" stroke="#000000" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- The "cite" convergence point — white dot in electric blue circle -->
+  <circle cx="128" cy="128" r="18" fill="#000000"/>
+  <circle cx="128" cy="128" r="9" fill="white"/>
+</svg>
