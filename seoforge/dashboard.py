@@ -51,8 +51,16 @@ def brand_kit_static(filename: str):
         return FileResponse(p, media_type=media)
     return Response(status_code=404)
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    fav_path = Path(__file__).resolve().parent.parent / "brand" / "kit" / "favicon.ico"
+    if fav_path.exists():
+        return FileResponse(fav_path, media_type="image/x-icon")
+    return Response(status_code=404)
+
 
 DESIGN_SYSTEM_HEAD = """
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -800,6 +808,34 @@ table.dark-table td {
   .reveal {{ opacity: 1; transform: none; transition: none; }}
 }}
 
+
+/* AI Model Grid Animations */
+@keyframes streamPulse {
+  from { stroke-dashoffset: 28; }
+  to   { stroke-dashoffset: 0; }
+}
+@keyframes auraBreath {
+  0%, 100% { transform: scale(1); opacity: 0.3; }
+  50%      { transform: scale(1.15); opacity: 0.6; }
+}
+.stream-beam {
+  animation: streamPulse 1.2s linear infinite;
+}
+.pulse-aura {
+  animation: auraBreath 3s ease-in-out infinite;
+  transform-origin: 270px 180px;
+}
+.model-node {
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+.model-node:hover {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 6px 18px rgba(7,76,224,0.18));
+}
+.live-dot {
+  animation: pulseAccent 1.6s infinite;
+}
+
 </style>
 """
 
@@ -969,10 +1005,759 @@ def index():
   <header class="site-header">
     <div class="container nav-wrap">
       <a href="/" class="brand">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="28" height="28" aria-hidden="true" style="flex-shrink:0">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="32" height="32" aria-hidden="true" style="flex-shrink:0">
           <path fill-rule="evenodd" fill="currentColor" d="M 48 40 L 140 40 C 178 40 208 70 208 104 C 208 134 184 160 152 166 L 202 216 L 164 216 L 116 168 L 84 168 L 84 216 L 48 216 Z M 84 72 L 138 72 C 156 72 170 86 170 104 C 170 122 156 136 138 136 L 84 136 Z"/>
           <polygon points="130,168 146,168 194,216 178,216" fill="#074ce0"/>
           <circle cx="132" cy="104" r="10" fill="#074ce0"/>
+        </svg>
+        <span>Rankra</span>
+        <span class="accent-dot"></span>
+        <span class="badge-pill">v1.0</span>
+      </a>
+      <div class="nav-links">
+        <a href="/scan" class="nav-link">Free Scanner</a>
+        <a href="/leads" class="nav-link">Leads</a>
+        <a href="/export/bundle" class="btn btn-primary" style="font-size:13px;padding:6px 14px">Get Fix Bundle</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero (1.45:1 Layout Split) -->
+    <section class="hero-split">
+      <div>
+        <div class="hero-eyebrow">All-in-One Optimization Engine</div>
+        <h1 class="hero-title">Be <em class="italic-accent">Found</em>, <em class="italic-accent">Answered</em>, <em class="italic-accent">Cited</em>, and <span style="color:var(--dp-color-accent)">Chosen</span> by AI Search.</h1>
+        <p class="hero-desc">
+          The autonomous execution suite for modern brands. We audit traditional search, generative engines (ChatGPT & Claude), and AI buying agents—and output ready-to-merge code fixes.
+        </p>
+        <div class="hero-actions">
+          <form method="post" action="/run/autopilot" style="display:inline">
+            <button class="btn btn-primary">⚡ Run Complete Autopilot</button>
+          </form>
+          <a href="/export/bundle" class="btn btn-secondary">📦 Download Fix ZIP</a>
+          <a href="/scan" class="btn btn-secondary">🔍 Free Public Scanner</a>
+        </div>
+      </div>
+
+      <!-- ANIMATED AI CONNECTION GRID: How Rankra connects with AI Models -->
+      <div class="ai-connect-container" style="background:var(--dp-color-panel);border:1px solid var(--dp-color-rule);border-radius:16px;padding:20px;box-shadow:0 8px 32px rgba(7,76,224,0.06);position:relative;overflow:hidden" aria-label="How Rankra connects with AI Models">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid var(--dp-color-rule);padding-bottom:10px">
+          <div>
+            <div style="font-size:11px;font-weight:700;color:var(--dp-color-accent);text-transform:uppercase;letter-spacing:0.08em">Live Protocol Visualizer</div>
+            <div style="font-size:15px;font-weight:700;color:var(--dp-color-ink)">Autonomous AI Search Grid</div>
+          </div>
+          <div style="display:inline-flex;align-items:center;gap:6px;background:rgba(16,185,129,0.1);color:#059669;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600">
+            <span class="live-dot" style="width:7px;height:7px;border-radius:50%;background:#10b981"></span>
+            105 FastMCP Tools Active
+          </div>
+        </div>
+
+        <div style="position:relative;width:100%;height:320px;">
+          <svg viewBox="0 0 540 360" style="width:100%;height:100%;display:block;" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <radialGradient id="hubGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#074ce0" stop-opacity="0.25"/>
+                <stop offset="100%" stop-color="#074ce0" stop-opacity="0"/>
+              </radialGradient>
+              <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="3" result="blur"/>
+                <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+              </filter>
+            </defs>
+
+            <!-- Center Glow Pulse -->
+            <circle cx="270" cy="180" r="85" fill="url(#hubGlow)" class="pulse-aura"/>
+
+            <!-- Connection Base Tracks -->
+            <path d="M 270 180 Q 180 110 110 75" fill="none" stroke="#dde0e6" stroke-width="2"/>
+            <path d="M 270 180 Q 360 110 430 75" fill="none" stroke="#dde0e6" stroke-width="2"/>
+            <path d="M 270 180 Q 370 200 440 215" fill="none" stroke="#dde0e6" stroke-width="2"/>
+            <path d="M 270 180 Q 350 270 410 305" fill="none" stroke="#dde0e6" stroke-width="2"/>
+            <path d="M 270 180 Q 170 260 120 295" fill="none" stroke="#dde0e6" stroke-width="2"/>
+
+            <!-- Animated Signal Flow Lines (Rankra -> AI Models) -->
+            <path d="M 270 180 Q 180 110 110 75" fill="none" stroke="#074ce0" stroke-width="2.5" stroke-dasharray="6 8" class="stream-beam" filter="url(#glow)"/>
+            <path d="M 270 180 Q 360 110 430 75" fill="none" stroke="#074ce0" stroke-width="2.5" stroke-dasharray="6 8" class="stream-beam" filter="url(#glow)"/>
+            <path d="M 270 180 Q 370 200 440 215" fill="none" stroke="#074ce0" stroke-width="2.5" stroke-dasharray="6 8" class="stream-beam" filter="url(#glow)"/>
+            <path d="M 270 180 Q 350 270 410 305" fill="none" stroke="#074ce0" stroke-width="2.5" stroke-dasharray="6 8" class="stream-beam" filter="url(#glow)"/>
+            <path d="M 270 180 Q 170 260 120 295" fill="none" stroke="#074ce0" stroke-width="2.5" stroke-dasharray="6 8" class="stream-beam" filter="url(#glow)"/>
+
+            <!-- Particle Packets: Outbound (Rankra feeding Schemas/llms.txt) -->
+            <circle r="4" fill="#074ce0"><animateMotion path="M 270 180 Q 180 110 110 75" dur="2.4s" repeatCount="indefinite"/></circle>
+            <circle r="4" fill="#074ce0"><animateMotion path="M 270 180 Q 360 110 430 75" dur="2.8s" repeatCount="indefinite"/></circle>
+            <circle r="4" fill="#074ce0"><animateMotion path="M 270 180 Q 370 200 440 215" dur="2.2s" repeatCount="indefinite"/></circle>
+            <circle r="4" fill="#074ce0"><animateMotion path="M 270 180 Q 350 270 410 305" dur="3s" repeatCount="indefinite"/></circle>
+            <circle r="4" fill="#074ce0"><animateMotion path="M 270 180 Q 170 260 120 295" dur="2.6s" repeatCount="indefinite"/></circle>
+
+            <!-- Particle Packets: Inbound (AI Models citing & returning recommendations) -->
+            <circle r="3.5" fill="#10b981"><animateMotion path="M 110 75 Q 180 110 270 180" dur="2.5s" repeatCount="indefinite" begin="1.2s"/></circle>
+            <circle r="3.5" fill="#10b981"><animateMotion path="M 430 75 Q 360 110 270 180" dur="2.9s" repeatCount="indefinite" begin="0.8s"/></circle>
+            <circle r="3.5" fill="#10b981"><animateMotion path="M 440 215 Q 370 200 270 180" dur="2.3s" repeatCount="indefinite" begin="1.5s"/></circle>
+            <circle r="3.5" fill="#10b981"><animateMotion path="M 410 305 Q 350 270 270 180" dur="3.1s" repeatCount="indefinite" begin="0.5s"/></circle>
+
+            <!-- Node 1: ChatGPT / OpenAI -->
+            <g transform="translate(35, 45)" class="model-node">
+              <rect width="135" height="52" rx="10" fill="#ffffff" stroke="#dde0e6" stroke-width="1.5" filter="drop-shadow(0 4px 12px rgba(0,0,0,0.05))"/>
+              <circle cx="24" cy="26" r="13" fill="#10a37f"/>
+              <circle cx="24" cy="26" r="6" fill="#ffffff"/>
+              <text x="44" y="22" font-size="12" font-weight="700" fill="#16191f" font-family="'Bricolage Grotesque', sans-serif">ChatGPT / OpenAI</text>
+              <text x="44" y="38" font-size="10" font-weight="500" fill="#059669" font-family="'Poppins', sans-serif">● Top-1 Citation</text>
+            </g>
+
+            <!-- Node 2: Perplexity AI -->
+            <g transform="translate(370, 45)" class="model-node">
+              <rect width="135" height="52" rx="10" fill="#ffffff" stroke="#dde0e6" stroke-width="1.5" filter="drop-shadow(0 4px 12px rgba(0,0,0,0.05))"/>
+              <circle cx="24" cy="26" r="13" fill="#20b8cd"/>
+              <circle cx="24" cy="26" r="6" fill="#ffffff"/>
+              <text x="44" y="22" font-size="12" font-weight="700" fill="#16191f" font-family="'Bricolage Grotesque', sans-serif">Perplexity AI</text>
+              <text x="44" y="38" font-size="10" font-weight="500" fill="#0284c7" font-family="'Poppins', sans-serif">● Copilot Source</text>
+            </g>
+
+            <!-- Node 3: Google AI Overviews -->
+            <g transform="translate(375, 188)" class="model-node">
+              <rect width="145" height="52" rx="10" fill="#ffffff" stroke="#dde0e6" stroke-width="1.5" filter="drop-shadow(0 4px 12px rgba(0,0,0,0.05))"/>
+              <circle cx="24" cy="26" r="13" fill="#4285f4"/>
+              <circle cx="24" cy="26" r="6" fill="#ffffff"/>
+              <text x="44" y="22" font-size="12" font-weight="700" fill="#16191f" font-family="'Bricolage Grotesque', sans-serif">Google AI Overviews</text>
+              <text x="44" y="38" font-size="10" font-weight="500" fill="#4338ca" font-family="'Poppins', sans-serif">● Preferred Source</text>
+            </g>
+
+            <!-- Node 4: Autonomous Buying Agents (AAO) -->
+            <g transform="translate(340, 278)" class="model-node">
+              <rect width="155" height="52" rx="10" fill="#ffffff" stroke="#dde0e6" stroke-width="1.5" filter="drop-shadow(0 4px 12px rgba(0,0,0,0.05))"/>
+              <circle cx="24" cy="26" r="13" fill="#8b5cf6"/>
+              <circle cx="24" cy="26" r="6" fill="#ffffff"/>
+              <text x="44" y="22" font-size="12" font-weight="700" fill="#16191f" font-family="'Bricolage Grotesque', sans-serif">Buying Agents (AAO)</text>
+              <text x="44" y="38" font-size="10" font-weight="500" fill="#7c3aed" font-family="'Poppins', sans-serif">● Autonomous Select</text>
+            </g>
+
+            <!-- Node 5: Claude & FastMCP -->
+            <g transform="translate(50, 270)" class="model-node">
+              <rect width="140" height="52" rx="10" fill="#ffffff" stroke="#dde0e6" stroke-width="1.5" filter="drop-shadow(0 4px 12px rgba(0,0,0,0.05))"/>
+              <circle cx="24" cy="26" r="13" fill="#d97706"/>
+              <circle cx="24" cy="26" r="6" fill="#ffffff"/>
+              <text x="44" y="22" font-size="12" font-weight="700" fill="#16191f" font-family="'Bricolage Grotesque', sans-serif">Claude & MCP</text>
+              <text x="44" y="38" font-size="10" font-weight="500" fill="#d97706" font-family="'Poppins', sans-serif">● 105 Direct Tools</text>
+            </g>
+
+            <!-- CENTER HUB: Rankra Core Engine -->
+            <g transform="translate(200, 125)">
+              <rect x="0" y="0" width="140" height="110" rx="18" fill="#16191f" stroke="#074ce0" stroke-width="2.5" filter="drop-shadow(0 12px 30px rgba(7,76,224,0.35))"/>
+              
+              <g transform="translate(55, 12) scale(0.12)">
+                <path fill-rule="evenodd" fill="#ffffff" d="M 48 40 L 140 40 C 178 40 208 70 208 104 C 208 134 184 160 152 166 L 202 216 L 164 216 L 116 168 L 84 168 L 84 216 L 48 216 Z M 84 72 L 138 72 C 156 72 170 86 170 104 C 170 122 156 136 138 136 L 84 136 Z"/>
+                <polygon points="130,168 146,168 194,216 178,216" fill="#074ce0"/>
+                <circle cx="132" cy="104" r="10" fill="#074ce0"/>
+              </g>
+              
+              <text x="70" y="58" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff" font-family="'Bricolage Grotesque', sans-serif" letter-spacing="-0.02em">Rankra Core</text>
+              <text x="70" y="74" text-anchor="middle" font-size="10" font-weight="500" fill="#94a3b8" font-family="'Poppins', sans-serif">AEO · GEO · AAO · SEO</text>
+              
+              <rect x="20" y="82" width="100" height="18" rx="9" fill="rgba(7,76,224,0.3)"/>
+              <circle cx="30" cy="91" r="3" fill="#38bdf8"/>
+              <text x="65" y="94" text-anchor="middle" font-size="9" font-weight="600" fill="#38bdf8" font-family="'Poppins', sans-serif">Signal Sync Live</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Flow Legend -->
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin-top:8px;padding-top:10px;border-top:1px solid var(--dp-color-rule);font-size:12px;color:var(--dp-color-ink-secondary)">
+          <span style="display:inline-flex;align-items:center;gap:6px">
+            <span style="width:10px;height:3px;background:#074ce0;border-radius:2px"></span> Outbound: llms.txt & Structured Schemas
+          </span>
+          <span style="display:inline-flex;align-items:center;gap:6px">
+            <span style="width:10px;height:3px;background:#10b981;border-radius:2px"></span> Inbound: Citations & Search Mentions
+          </span>
+          <span style="display:inline-flex;align-items:center;gap:6px">
+            <span style="width:7px;height:7px;border-radius:50%;background:#8b5cf6"></span> AAO: Buying Agent Direct Purchase
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ruled Strip Below Hero -->
+    <div class="ruled-strip">
+      <div class="fact-item">
+        <span class="fact-label">Target Website</span>
+        <span class="fact-value">{settings.site_url}</span>
+      </div>
+      <div class="fact-item">
+        <span class="fact-label">Pages Crawled</span>
+        <span class="fact-value">{pages_n}</span>
+      </div>
+      <div class="fact-item">
+        <span class="fact-label">PAA Question Database</span>
+        <span class="fact-value">{paa_n}</span>
+      </div>
+      <div class="fact-item">
+        <span class="fact-label">Directory Tracker</span>
+        <span class="fact-value">{dir_els}</span>
+      </div>
+    </div>
+
+    <!-- Substantial Dark Passage 1: Autonomous Diagnostics & Action Toolbar -->
+    {auto_passage}
+
+    
+    <!-- COMPARISON SECTION: The only agent you need to start ranking (ChatSEO & Legacy Stack Comparison) -->
+    <section class="comparison-section" style="margin: 56px 0 44px 0;">
+      <div style="text-align:center; max-width: 820px; margin: 0 auto 36px auto;">
+        <div class="hero-eyebrow">All-in-One Autonomous Replacement</div>
+        <h2 style="font-size:36px; font-weight:800; letter-spacing:-0.03em; margin-bottom:12px; text-wrap:balance;">
+          The only agent you need to start <span style="color:var(--dp-color-accent)">ranking</span>.
+        </h2>
+        <p style="color:var(--dp-color-ink-secondary); font-size:16px; line-height:1.6; max-width:680px; margin:0 auto">
+          Why pay <b>€1,293/month</b> for a disconnected stack of legacy tools or €29/month for chat-only AI advice? Rankra autonomously audits, generates code PRs, and ensures AI models cite and recommend you for <b>€39/month</b>.
+        </p>
+      </div>
+
+      <div class="comparison-grid" style="display:grid; grid-template-columns: 1fr 1fr; gap:24px; align-items:stretch;">
+        
+        <!-- LEFT CARD: What You Use Today (Legacy Stack) -->
+        <div class="card" style="padding:28px; border:1px solid var(--dp-color-rule); border-radius:16px; background:var(--dp-color-panel); display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+              <div>
+                <div style="font-size:12px; font-weight:700; color:var(--dp-color-ink-secondary); text-transform:uppercase; letter-spacing:0.05em;">What you use today</div>
+                <h3 style="font-size:22px; font-weight:800; color:var(--dp-color-ink); margin-top:2px;">Fragmented Legacy Stack</h3>
+              </div>
+              <span style="font-size:13px; font-weight:600; background:#fee2e2; color:#b91c1c; padding:4px 10px; border-radius:999px;">€1,293 / mo</span>
+            </div>
+
+            <table style="width:100%; border-collapse:collapse; font-size:14px;">
+              <thead>
+                <tr style="border-bottom:1px solid var(--dp-color-rule); color:var(--dp-color-ink-secondary); text-align:left; font-size:12px; text-transform:uppercase;">
+                  <th style="padding:10px 0;">What you do</th>
+                  <th style="padding:10px 8px;">What you use today</th>
+                  <th style="padding:10px 0; text-align:right;">Per month</th>
+                </tr>
+              </thead>
+              <tbody style="color:var(--dp-color-ink);">
+                <tr style="border-bottom:1px solid #f1f3f6;">
+                  <td style="padding:12px 0; font-weight:600;">Keyword and competitor research</td>
+                  <td style="padding:12px 8px; color:var(--dp-color-ink-secondary);">Semrush</td>
+                  <td style="padding:12px 0; text-align:right; font-weight:700;">€134</td>
+                </tr>
+                <tr style="border-bottom:1px solid #f1f3f6;">
+                  <td style="padding:12px 0; font-weight:600;">Technical site audit</td>
+                  <td style="padding:12px 8px; color:var(--dp-color-ink-secondary);">Screaming Frog</td>
+                  <td style="padding:12px 0; text-align:right; font-weight:700;">€20</td>
+                </tr>
+                <tr style="border-bottom:1px solid #f1f3f6;">
+                  <td style="padding:12px 0; font-weight:600;">Content optimization</td>
+                  <td style="padding:12px 8px; color:var(--dp-color-ink-secondary);">Surfer</td>
+                  <td style="padding:12px 0; text-align:right; font-weight:700;">€119</td>
+                </tr>
+                <tr style="border-bottom:1px solid #f1f3f6;">
+                  <td style="padding:12px 0; font-weight:600;">Article writing</td>
+                  <td style="padding:12px 8px; color:var(--dp-color-ink-secondary);">Claude</td>
+                  <td style="padding:12px 0; text-align:right; font-weight:700;">€20</td>
+                </tr>
+                <tr style="border-bottom:1px solid var(--dp-color-rule);">
+                  <td style="padding:12px 0; font-weight:600;">SEO consultant expertise</td>
+                  <td style="padding:12px 8px; color:var(--dp-color-ink-secondary);">Paul Vengeons</td>
+                  <td style="padding:12px 0; text-align:right; font-weight:700;">€1,000</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--dp-color-rule); display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:14px; color:var(--dp-color-ink-secondary); font-weight:600;">Total Legacy Cost</span>
+            <div style="text-align:right;">
+              <span style="font-size:26px; font-weight:800; color:#b91c1c;">€1,293</span>
+              <span style="font-size:13px; color:var(--dp-color-ink-secondary);"> per month</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT CARD: Rankra vs ChatSEO (Autonomous All-in-One) -->
+        <div class="card" style="padding:28px; border:2px solid var(--dp-color-accent); border-radius:16px; background:#ffffff; position:relative; box-shadow:0 12px 36px rgba(7,76,224,0.12); display:flex; flex-direction:column; justify-content:space-between;">
+          <div style="position:absolute; top:-13px; right:24px; background:var(--dp-color-accent); color:#ffffff; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; padding:4px 12px; border-radius:999px;">
+            Replaces All 5 + Outperforms ChatSEO
+          </div>
+
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px;">
+              <div>
+                <div style="font-size:12px; font-weight:700; color:var(--dp-color-accent); text-transform:uppercase; letter-spacing:0.05em;">Autonomous Solution</div>
+                <h3 style="font-size:24px; font-weight:800; color:var(--dp-color-ink); margin-top:2px;">Rankra Autonomous Engine</h3>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:34px; font-weight:800; color:var(--dp-color-accent); line-height:1;">€39</div>
+                <span style="font-size:12px; color:var(--dp-color-ink-secondary); font-weight:600;">per month</span>
+              </div>
+            </div>
+
+            <!-- Explicit ChatSEO comparison callout -->
+            <div style="background:var(--dp-color-ground-muted); border:1px solid var(--dp-color-rule); border-radius:10px; padding:12px 14px; margin-bottom:16px; font-size:13px; color:var(--dp-color-ink-secondary); line-height:1.5;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <b style="color:var(--dp-color-ink); font-size:13px;">Compared to ChatSEO (€29 / month):</b>
+                <span style="background:#e2e8f0; color:#475569; font-size:11px; font-weight:600; padding:2px 8px; border-radius:6px;">Manual prompts</span>
+              </div>
+              ChatSEO offers basic keyword suggestions and chat prompts for €29/mo. For just €10 more, <b>Rankra (€39/mo)</b> executes the full 4-engine autonomous stack: 105 FastMCP tools, direct GitHub PR code drops, llms.txt generation, JSON-LD Schema drops, and live Perplexity & ChatGPT citation tracking.
+            </div>
+
+            <ul style="list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:9px; font-size:14px; color:var(--dp-color-ink);">
+              <li style="display:flex; align-items:center; gap:8px;">
+                <span style="color:#10b981; font-weight:800;">✓</span> <b>Autonomous Keyword & PAA Graph</b> (replaces Semrush €134)
+              </li>
+              <li style="display:flex; align-items:center; gap:8px;">
+                <span style="color:#10b981; font-weight:800;">✓</span> <b>100+ Check Agent Readiness Audit</b> (replaces Screaming Frog €20)
+              </li>
+              <li style="display:flex; align-items:center; gap:8px;">
+                <span style="color:#10b981; font-weight:800;">✓</span> <b>48-Signal AEO & GEO Citation Rubric</b> (replaces Surfer €119)
+              </li>
+              <li style="display:flex; align-items:center; gap:8px;">
+                <span style="color:#10b981; font-weight:800;">✓</span> <b>Automated Code PR Generation</b> (replaces Claude €20)
+              </li>
+              <li style="display:flex; align-items:center; gap:8px;">
+                <span style="color:#10b981; font-weight:800;">✓</span> <b>Autonomous 6-Phase Autopilot</b> (replaces Consultant €1,000)
+              </li>
+              <li style="display:flex; align-items:center; gap:8px;">
+                <span style="color:#10b981; font-weight:800;">✓</span> <b>Direct Integration with 5 AI Models</b> (ChatGPT, Perplexity, Claude, Gemini, Buying Agents)
+              </li>
+            </ul>
+          </div>
+
+          <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--dp-color-rule); display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <span style="display:block; font-size:12px; font-weight:700; color:#059669; text-transform:uppercase; letter-spacing:0.04em;">You Save €1,254 / Month</span>
+              <span style="font-size:12px; color:var(--dp-color-ink-secondary);">(Save €15,048 every year)</span>
+            </div>
+            <form method="post" action="/run/autopilot" style="margin:0;">
+              <button type="submit" class="btn btn-primary" style="padding:10px 18px; font-size:14px; font-weight:700;">
+                Start Ranking for €39/mo →
+              </button>
+            </form>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Pale-Grey Field: Value & Intelligence Grid -->
+    <section class="pale-field">
+      <div style="font-size:12px;font-weight:700;color:var(--dp-color-accent);letter-spacing:0.06em;text-transform:uppercase">Intelligence & Competitive Advantage</div>
+      <h2 style="font-size:26px;margin:4px 0 16px 0">Cross-Platform Search Intelligence</h2>
+      <p style="color:var(--dp-color-ink-secondary);font-size:15px;max-width:700px">Continuous evaluation across Google Preferred Sources, category-wise AEO funnels, and market cost displacement.</p>
+      
+      <div class="cards-3col">
+        <div class="editorial-card">
+          <h3>Value vs Semrush</h3>
+          <p>{value_els}</p>
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--dp-color-rule);font-size:12px;color:var(--dp-color-ink-secondary)">
+            Replaces 9 separate subscriptions with autonomous execution code drops.
+          </div>
+        </div>
+
+        <div class="editorial-card">
+          <h3>Google Preferred Sources</h3>
+          <p><b>Status:</b> {pref_stat}</p>
+          <p style="margin-top:8px;font-size:13px;color:var(--dp-color-ink-secondary)">Google's 2026 lever: adds Preferred badge to Top Stories & AI Overviews (~2× CTR).</p>
+          <ul>{pref_els}</ul>
+        </div>
+
+        <div class="editorial-card">
+          <h3>AEO Funnel by Category</h3>
+          <p>be found → be answered → be cited → be recommended → be chosen:</p>
+          <ul>{funnel_els or '<li>Run <code>aeo &lt;category&gt;</code> to score commercial categories.</li>'}</ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- White Panel: Scored Work Queue -->
+    <section class="white-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+        <div>
+          <h2>Work Queue (Impact ÷ Effort Scored)</h2>
+          <p style="color:var(--dp-color-ink-secondary);font-size:14px">Synthesized from GSC striking distance, crawl gaps, PAA trees, and AI citation benchmarks.</p>
+        </div>
+        <form method="post" action="/run/opps" style="display:inline">
+          <button class="btn btn-secondary">⚡ Recompute Queue</button>
+        </form>
+      </div>
+
+      <table class="dp-table">
+        <thead>
+          <tr>
+            <th>Type</th>
+            <th>Target</th>
+            <th>Impact</th>
+            <th>Effort</th>
+            <th>Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {opp_els}
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Output Assets & Exports -->
+    <section class="white-panel" style="margin-top:-10px">
+      <h2>Generated Code & Distribution Assets</h2>
+      <p style="color:var(--dp-color-ink-secondary);font-size:14px">One-click downloads of synthesized schemas, content briefs, backlink targets, and shopping feeds.</p>
+      
+      <div class="exports-grid">
+        <a href="/export/bundle" class="export-card">
+          <div class="export-name">📦 Fix Bundle ZIP</div>
+          <div class="export-desc">Complete code drops: llms-full.txt, schemas, robots.txt, briefs</div>
+        </a>
+        <a href="/export/paa" class="export-card">
+          <div class="export-name">📄 PAA Build List</div>
+          <div class="export-desc">CSV of buyer questions mapped into page briefs</div>
+        </a>
+        <a href="/export/tracker" class="export-card">
+          <div class="export-name">🌐 Directory Tracker</div>
+          <div class="export-desc">75 startup & AI directory submission status</div>
+        </a>
+        <a href="/export/feed" class="export-card">
+          <div class="export-name">🛒 Merchant Feed</div>
+          <div class="export-desc">Google Merchant Center XML for AI shopping agents</div>
+        </a>
+      </div>
+    </section>
+
+    <!-- Substantial Dark Passage 2: System Status & Recent Execution Logs -->
+    <footer class="dark-closing">
+      <h2>System Status & Execution Log</h2>
+      <p style="color:var(--dp-color-on-field-secondary);font-size:14px;margin-bottom:16px"><b>Automation Schedule:</b> {sched_els}</p>
+
+      <table class="dark-table">
+        <thead>
+          <tr>
+            <th>Job ID</th>
+            <th>Task Kind</th>
+            <th>Status</th>
+            <th>Timestamp</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows}
+        </tbody>
+      </table>
+
+      <div style="margin-top:28px;padding-top:20px;border-top:1px solid #282f3c;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+        <div style="font-size:13px;color:var(--dp-color-on-field-secondary)">
+          Rankra Engine · Connectable via FastMCP (105 Tools) to Codex, Claude Code & ChatGPT
+        </div>
+        <div>
+          <a href="/scan" style="color:#5b8df7;font-size:13px;text-decoration:none;margin-right:16px">Public Scanner</a>
+          <a href="/leads" style="color:#5b8df7;font-size:13px;text-decoration:none">View Leads</a>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+<script>
+/* ============================================================
+   Rankra Dashboard Animations — vanilla JS, no deps
+   ============================================================ */
+(function () {{
+  'use strict';
+
+  /* ---- 1. Counter animation for score/metric values ---- */
+  function animateCounter(el) {{
+    var raw = el.textContent.trim().replace(/[^0-9.]/g, '');
+    var target = parseFloat(raw);
+    if (isNaN(target) || target === 0) return;
+    var suffix = el.textContent.trim().replace(/[0-9.]/g, '');
+    var start = 0;
+    var duration = 900;
+    var startTime = null;
+    function easeOut(t) {{ return 1 - Math.pow(1 - t, 3); }}
+    function step(timestamp) {{
+      if (!startTime) startTime = timestamp;
+      var progress = Math.min((timestamp - startTime) / duration, 1);
+      var current = start + (target - start) * easeOut(progress);
+      var decimals = raw.includes('.') ? raw.split('.')[1].length : 0;
+      el.textContent = current.toFixed(decimals) + suffix;
+      if (progress < 1) requestAnimationFrame(step);
+    }}
+    requestAnimationFrame(step);
+  }}
+
+  /* ---- 2. Intersection Observer for scroll reveals ---- */
+  var prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (!prefersReduced && 'IntersectionObserver' in window) {{
+    /* Add .reveal to sections that should animate on scroll */
+    var revealSelectors = [
+      '.section-header', '.editorial-card', '.process-step',
+      '.benefit-item', '.comparison-card', '.plan-card',
+      '.faq-item', '.score-card', '.feature-card'
+    ];
+    revealSelectors.forEach(function(sel) {{
+      document.querySelectorAll(sel).forEach(function(el) {{
+        el.classList.add('reveal');
+      }});
+    }});
+
+    var observer = new IntersectionObserver(function(entries) {{
+      entries.forEach(function(entry) {{
+        if (entry.isIntersecting) {{
+          entry.target.classList.add('visible');
+          observer.unobserve(entry.target);
+        }}
+      }});
+    }}, {{ threshold: 0.12, rootMargin: '0px 0px -40px 0px' }});
+
+    document.querySelectorAll('.reveal').forEach(function(el) {{
+      observer.observe(el);
+    }});
+
+    /* Counter animation for score/metric values on first intersection */
+    var counterObserver = new IntersectionObserver(function(entries) {{
+      entries.forEach(function(entry) {{
+        if (entry.isIntersecting) {{
+          animateCounter(entry.target);
+          counterObserver.unobserve(entry.target);
+        }}
+      }});
+    }}, {{ threshold: 0.5 }});
+
+    document.querySelectorAll('.score-value, .metric-value, .stat-number').forEach(function(el) {{
+      counterObserver.observe(el);
+    }});
+  }}
+
+  /* ---- 3. Hero diagram nodes — staggered entrance ---- */
+  if (!prefersReduced) {{
+    var diagramNodes = document.querySelectorAll('.diagram-node, .hero-node, .orbit-tile');
+    diagramNodes.forEach(function(node, i) {{
+      node.style.opacity = '0';
+      node.style.transform = 'scale(0.7)';
+      node.style.transition = 'opacity 0.4s ease-out, transform 0.4s ease-out';
+      setTimeout(function() {{
+        node.style.opacity = '1';
+        node.style.transform = 'scale(1)';
+      }}, 200 + i * 80);
+    }});
+  }}
+
+  /* ---- 4. Work queue / table row slide-in ---- */
+  if (!prefersReduced) {{
+    var rows = document.querySelectorAll('.work-queue-row, .table tbody tr');
+    rows.forEach(function(row, i) {{
+      row.style.opacity = '0';
+      row.style.transform = 'translateX(16px)';
+      row.style.transition = 'opacity 0.35s ease-out, transform 0.35s ease-out';
+      setTimeout(function() {{
+        row.style.opacity = '1';
+        row.style.transform = 'translateX(0)';
+      }}, 80 + i * 50);
+    }});
+  }}
+
+  /* ---- 5. Button hover lift (JS-enhanced for touch/click) ---- */
+  document.querySelectorAll('.btn').forEach(function(btn) {{
+    btn.addEventListener('mousedown', function() {{
+      if (!prefersReduced) this.style.transform = 'translateY(1px) scale(0.99)';
+    }});
+    btn.addEventListener('mouseup', function() {{
+      this.style.transform = '';
+    }});
+    btn.addEventListener('mouseleave', function() {{
+      this.style.transform = '';
+    }});
+  }});
+
+  /* ---- 6. Scan form — animated result reveal ---- */
+  var scanForm = document.querySelector('form[action="/scan"], #scan-form');
+  if (scanForm) {{
+    scanForm.addEventListener('submit', function() {{
+      var resultArea = document.querySelector('#scan-result, .scan-result');
+      if (resultArea) {{
+        resultArea.innerHTML = '<div class="loading-shimmer" style="margin:16px 0;"></div>' +
+          '<div class="loading-shimmer" style="margin:8px 0;width:75%;"></div>' +
+          '<div class="loading-shimmer" style="margin:8px 0;width:55%;"></div>';
+      }}
+    }});
+  }}
+
+  /* ---- 7. Nav scroll behaviour — add shadow on scroll ---- */
+  var nav = document.querySelector('nav, .site-nav, header nav');
+  if (nav) {{
+    var scrollHandler = function() {{
+      if (window.scrollY > 8) {{
+        nav.style.boxShadow = '0 2px 16px rgba(22,25,31,0.08)';
+        nav.style.transition = 'box-shadow 0.2s ease';
+      }} else {{
+        nav.style.boxShadow = '';
+      }}
+    }};
+    window.addEventListener('scroll', scrollHandler, {{ passive: true }});
+  }}
+
+}})();
+</script>
+
+</body>
+</html>"""
+@app.post("/run/{kind}")
+def run_job(kind: str):
+    fns = {
+        "crawl": lambda: crawler.crawl_site(settings.site_url),
+        "facets": lambda: paa_none(),
+        "links": lambda: internal_links.build_report(),
+        "content": lambda: orchestrator.content_plan([settings.brand_name], 2),
+        "audit": lambda: orchestrator.seo_audit(),
+        "opps": lambda: integrations.recompute(persist=True),
+        "delta": lambda: _scheduler_delta(),
+        "value": lambda: _value_save(),
+        "preferred": lambda: _preferred_save(),
+        "research": lambda: _research_save(),
+        "onpage": lambda: _onpage_save(),
+        "technical": lambda: _technical_save(),
+        "autopilot": lambda: _autopilot_run(),
+        "bundle": lambda: _bundle_gen(),
+        "submit": lambda: _submit_batch(),
+    }
+    fn = fns.get(kind)
+    if not fn:
+        return JSONResponse({"error": "unknown"}, 400)
+    try:
+        import asyncio
+
+        if kind == "crawl":
+            result = asyncio.run(fn())
+        elif kind == "facets":
+            from . import facets
+
+            result = facets.analyze()
+        else:
+            result = fn()
+        return {"ok": True, "result": _clip(result)}
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, 500)
+
+
+def paa_none():
+    from . import facets
+
+    return facets.analyze()
+
+
+def _scheduler_delta():
+    from . import scheduler
+
+    try:
+        return scheduler.nightly_delta()
+    except SystemExit as exc:
+        return {"skipped": str(exc)}
+    except Exception as exc:
+        return {"error": str(exc)[:200]}
+
+
+def _preferred_save():
+    from . import preferred
+
+    return preferred.audit()
+
+
+def _research_save():
+    from . import research
+
+    return research.workflow()
+
+
+def _onpage_save():
+    from . import onpage, db
+
+    rep = onpage.audit()
+    rid = db.save_report("onpage_audit", rep)
+    rep["report_id"] = rid
+    integrations.recompute(persist=True)
+    return rep
+
+
+def _technical_save():
+    from . import technical
+
+    return technical.report()
+
+
+def _value_save():
+    from . import integrations, value
+
+    report = value.value_report()
+    rid = db.save_report("value_report", report)
+    report["report_id"] = rid
+    integrations.recompute(persist=True)
+    return report
+
+
+def _autopilot_run():
+    from . import autopilot
+
+    return autopilot.run(skip_browser=True)
+
+
+def _bundle_gen():
+    from . import fix_bundle
+
+    return {"bundle_zip": fix_bundle.generate()}
+
+
+def _submit_batch():
+    from . import auto_submit
+
+    return auto_submit.batch_submit(max_per_session=5)
+
+
+def _clip(o, n=4000):
+    s = json.dumps(o, default=str)
+    return o if len(s) < n else {"preview": s[:n]}
+
+
+@app.get("/reports/{rid}")
+def report(rid: int):
+    with db._conn() as conn:
+        row = conn.execute("SELECT * FROM reports WHERE id=?", (rid,)).fetchone()
+    return JSONResponse(json.loads(row["payload"])) if row else JSONResponse({"error": "not found"}, 404)
+
+
+@app.get("/export/{kind}")
+def exports(kind: str):
+    ex = Path(settings.exports_dir)
+    if kind == "paa":
+        paa.export_paa_csv()
+        return FileResponse(ex / "paa_build_list.csv", filename="paa_build_list.csv")
+    if kind == "tracker":
+        backlinks.export_csv()
+        return FileResponse(ex / "backlink_tracker.csv", filename="backlink_tracker.csv")
+    if kind == "feed":
+        from . import merchant
+
+        merchant.build_feed()
+        return FileResponse(ex / "merchant_center.xml", filename="merchant_center.xml")
+    if kind == "bundle":
+        from . import fix_bundle
+
+        zip_p = fix_bundle.generate()
+        return FileResponse(zip_p, filename=Path(zip_p).name)
+    return JSONResponse({"error": "unknown"}, 404)
+
+
+@app.get("/scan", response_class=HTMLResponse)
+def scan_page():
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Free AI Visibility Audit — Rankra</title>
+  {DESIGN_SYSTEM_HEAD}
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a href="/" class="brand">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="28" height="28" aria-hidden="true" style="flex-shrink:0">
+          <path fill-rule="evenodd" fill="currentColor" d="M 48 40 L 48 216 L 76 216 L 76 160 L 116 160 L 158 216 L 194 216 L 148 156 C 178 148 196 126 196 100 C 196 68 170 40 132 40 Z M 76 68 L 130 68 C 150 68 166 82 166 100 C 166 118 150 132 130 132 L 76 132 Z"/>
+          <polygon points="122,160 136,160 200,216 186,216" fill="#074ce0"/>
         </svg>
         <span>Rankra</span>
         <span class="accent-dot"></span>
@@ -988,7 +1773,7 @@ def index():
   <main class="container" style="max-width:760px;padding-top:48px;padding-bottom:64px">
     <div style="text-align:center;margin-bottom:32px">
       <div class="hero-eyebrow">Zero-Friction AI Audit</div>
-      <h1 style="font-size:38px;margin-bottom:14px">The engine that makes you <em class="italic-accent">visible</em> on <span style="color:var(--dp-color-accent)">ChatGPT, Perplexity & Google AI</span></h1>
+      <h1 style="font-size:38px;margin-bottom:14px">Is Your Brand Invisible to <span style="color:var(--dp-color-accent)">ChatGPT & Google AI</span>?</h1>
       <p style="color:var(--dp-color-ink-secondary);font-size:17px;max-width:620px;margin:0 auto">
         Traditional SEO tools only track blue links. We audit your site across SEO, AEO, GEO, and AAO in 15 seconds.
       </p>
@@ -1063,11 +1848,6 @@ def run_scan(url: str = Form(...), email: str = Form(...)):
   <header class="site-header">
     <div class="container nav-wrap">
       <a href="/" class="brand">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="28" height="28" aria-hidden="true" style="flex-shrink:0">
-          <path fill-rule="evenodd" fill="currentColor" d="M 48 40 L 140 40 C 178 40 208 70 208 104 C 208 134 184 160 152 166 L 202 216 L 164 216 L 116 168 L 84 168 L 84 216 L 48 216 Z M 84 72 L 138 72 C 156 72 170 86 170 104 C 170 122 156 136 138 136 L 84 136 Z"/>
-          <polygon points="130,168 146,168 194,216 178,216" fill="#074ce0"/>
-          <circle cx="132" cy="104" r="10" fill="#074ce0"/>
-        </svg>
         <span>Rankra</span>
         <span class="accent-dot"></span>
         <span class="badge-pill">Audit Report</span>
