@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Rankra — The Autonomous AI Spark (Concept 3)</title>
+  <!--
+    Iconic modern tech mark:
+    An electric-blue citation spark nested within an precision engineered circular bracket.
+    Reads as:
+    1. Search lens / radar beam
+    2. AI generation spark (Perplexity/ChatGPT cite)
+    3. Monogram 'R' in abstract form
+  -->
+  <rect width="256" height="256" rx="56" fill="#16191f"/>
+
+  <!-- Left vertical pillar / bracket (solid anchor) -->
+  <path fill="#ffffff" d="
+    M 64 54
+    C 64 50 68 46 72 46
+    L 96 46
+    C 100 46 104 50 104 54
+    L 104 202
+    C 104 206 100 210 96 210
+    L 72 210
+    C 68 210 64 206 64 202
+    Z
+  "/>
+
+  <!-- Top-right sweeping arc (search loop) -->
+  <path fill="#ffffff" d="
+    M 104 46
+    C 158 46 196 82 196 130
+    C 196 156 182 178 162 192
+    L 142 166
+    C 154 156 160 144 160 130
+    C 160 102 136 78 104 78
+    Z
+  "/>
+
+  <!-- The AI Citation Spark — 4-point star in electric blue, bursting forward -->
+  <path fill="#074ce0" d="
+    M 152 148
+    Q 166 166 188 174
+    Q 166 182 152 200
+    Q 138 182 116 174
+    Q 138 166 152 148
+    Z
+  "/>
+</svg>

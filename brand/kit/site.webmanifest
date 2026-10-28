@@ -1,5 +1,5 @@
 {
-  "name": "Rankra logo",
+  "name": "Rankra",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -18,7 +18,7 @@
       "purpose": "maskable"
     }
   ],
-  "theme_color": "#074ce0",
-  "background_color": "#074ce0",
+  "theme_color": "#16191f",
+  "background_color": "#16191f",
   "display": "standalone"
 }
