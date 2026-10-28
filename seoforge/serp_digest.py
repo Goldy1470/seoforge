@@ -28,7 +28,7 @@ TEMPLATE = """<!DOCTYPE html>
 <span style="display:none;">{{preheader}}</span>
 <div style="max-width:640px;margin:32px auto;background:#ffffff;border:1px solid #dde0e6;border-radius:12px;overflow:hidden;box-shadow:0 4px 16px rgba(22,25,31,0.06);">
   <div style="padding:20px 28px;border-bottom:1px solid #dde0e6;background:#fcfcfd;display:flex;align-items:center;justify-content:space-between;">
-    <span style="font-size:19px;font-weight:800;color:#16191f;letter-spacing:-0.02em;">SEOForge <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#074ce0;margin-left:2px;"></span></span>
+    <span style="font-size:19px;font-weight:800;color:#16191f;letter-spacing:-0.02em;">Rankra <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#074ce0;margin-left:2px;"></span></span>
     <span style="color:#454c58;font-size:12px;font-weight:600;">{{currentDate}}</span>
   </div>
   <div style="padding:24px 28px;">
@@ -47,7 +47,7 @@ TEMPLATE = """<!DOCTYPE html>
     </table>
   </div>
   <div style="padding:16px 28px;border-top:1px solid #dde0e6;background:#fcfcfd;color:#454c58;font-size:12px;">
-    Sent by <a href="{{appURL}}" style="color:#074ce0;text-decoration:none;font-weight:600;">SEOForge</a> · Position Tracker Engine
+    Sent by <a href="{{appURL}}" style="color:#074ce0;text-decoration:none;font-weight:600;">Rankra</a> · Position Tracker Engine
   </div>
 </div>
 </body></html>

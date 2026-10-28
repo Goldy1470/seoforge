@@ -155,9 +155,13 @@ def preferred_button_html() -> str:
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Google Preferred Sources Embed — {settings.brand_name}</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {{
       --dp-color-ground: #fcfcfd;
@@ -173,7 +177,7 @@ def preferred_button_html() -> str:
     }}
     * {{ box-sizing: border-box; margin: 0; padding: 0; }}
     body {{
-      font-family: 'Instrument Sans', sans-serif;
+      font-family: 'Poppins', ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.011em;
       background: var(--dp-color-ground);
       color: var(--dp-color-ink);
       line-height: 1.6;
@@ -181,14 +185,14 @@ def preferred_button_html() -> str:
     }}
     .container {{ max-width: 840px; margin: 0 auto; }}
     h1 {{
-      font-family: 'Host Grotesk', sans-serif;
+      font-family: 'Bricolage Grotesque', 'Poppins', sans-serif; letter-spacing: -0.03em;
       font-size: 32px;
       font-weight: 800;
       letter-spacing: -0.025em;
       margin-bottom: 12px;
     }}
     h2 {{
-      font-family: 'Host Grotesk', sans-serif;
+      font-family: 'Bricolage Grotesque', 'Poppins', sans-serif; letter-spacing: -0.03em;
       font-size: 20px;
       font-weight: 700;
       margin-bottom: 10px;
@@ -226,7 +230,7 @@ def preferred_button_html() -> str:
       border-radius: 8px;
       overflow-x: auto;
       font-size: 14px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     }}
     .dark-preview {{
       background: var(--dp-color-field);

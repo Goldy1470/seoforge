@@ -13,19 +13,54 @@ from .config import settings
 
 app = FastAPI(title="Rankra", version="1.0.0")
 
+BRAND_KIT_DIR = Path(__file__).resolve().parent.parent / "brand" / "kit"
+
 @app.get("/favicon.ico", include_in_schema=False)
-def favicon():
-    fav_path = Path(__file__).resolve().parent.parent / "brand" / "kit" / "favicon.ico"
-    if fav_path.exists():
-        return FileResponse(fav_path, media_type="image/x-icon")
+def favicon_ico():
+    p = BRAND_KIT_DIR / "favicon.ico"
+    return FileResponse(p, media_type="image/x-icon") if p.exists() else Response(status_code=404)
+
+@app.get("/favicon.svg", include_in_schema=False)
+def favicon_svg():
+    p = BRAND_KIT_DIR / "favicon.svg"
+    return FileResponse(p, media_type="image/svg+xml") if p.exists() else Response(status_code=404)
+
+@app.get("/apple-touch-icon.png", include_in_schema=False)
+def apple_touch_icon():
+    p = BRAND_KIT_DIR / "apple-touch-icon.png"
+    return FileResponse(p, media_type="image/png") if p.exists() else Response(status_code=404)
+
+@app.get("/site.webmanifest", include_in_schema=False)
+def site_webmanifest():
+    p = BRAND_KIT_DIR / "site.webmanifest"
+    return FileResponse(p, media_type="application/manifest+json") if p.exists() else Response(status_code=404)
+
+@app.get("/icon-192.png", include_in_schema=False)
+@app.get("/icon-512.png", include_in_schema=False)
+@app.get("/maskable-512.png", include_in_schema=False)
+def pwa_icons(request: Request):
+    name = Path(request.url.path).name
+    p = BRAND_KIT_DIR / name
+    return FileResponse(p, media_type="image/png") if p.exists() else Response(status_code=404)
+
+@app.get("/brand/kit/{filename:path}", include_in_schema=False)
+def brand_kit_static(filename: str):
+    p = BRAND_KIT_DIR / Path(filename).name
+    if p.exists() and p.is_file():
+        media = "image/svg+xml" if p.suffix == ".svg" else ("image/x-icon" if p.suffix == ".ico" else "image/png")
+        return FileResponse(p, media_type=media)
     return Response(status_code=404)
 
 
 DESIGN_SYSTEM_HEAD = """
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#16191f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root {
   --dp-color-ground: #fcfcfd;
@@ -39,6 +74,9 @@ DESIGN_SYSTEM_HEAD = """
   --dp-color-on-field-secondary: #d0d4dd;
   --dp-color-panel: #ffffff;
   --dp-color-on-accent: #ffffff;
+  --dp-font-display: 'Bricolage Grotesque', 'Poppins', ui-sans-serif, system-ui, sans-serif;
+  --dp-font-sans: 'Poppins', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --dp-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --dp-typography-fallback: sans-serif;
   --dp-typography-body: 16px;
   --dp-typography-interface: 15px;
@@ -58,14 +96,28 @@ DESIGN_SYSTEM_HEAD = """
 body {
   background: var(--dp-color-ground);
   color: var(--dp-color-ink);
-  font-family: 'Instrument Sans', var(--dp-typography-fallback);
+  font-family: var(--dp-font-sans); letter-spacing: -0.011em;
   font-size: var(--dp-typography-body);
   line-height: var(--dp-typography-body-leading);
   -webkit-font-smoothing: antialiased;
 }
 
+em, .italic-accent {
+  font-style: italic;
+  color: var(--dp-color-accent);
+  font-weight: inherit;
+}
+h1, h2, h3, h4, .display-font, .brand, .engine-title, .hero-title {
+  text-wrap: balance;
+  letter-spacing: -0.03em;
+}
+code, pre, .mono {
+  font-family: var(--dp-font-mono);
+}
+
+
 h1, h2, h3, h4, .display-font {
-  font-family: 'Host Grotesk', var(--dp-typography-fallback);
+  font-family: var(--dp-font-display);
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.15;
@@ -93,7 +145,7 @@ header.site-header {
   padding: 16px 0;
 }
 .brand {
-  font-family: 'Host Grotesk', var(--dp-typography-fallback);
+  font-family: var(--dp-font-display);
   font-size: 22px;
   font-weight: 800;
   color: var(--dp-color-ink);
@@ -197,7 +249,7 @@ header.site-header {
   width: 100%;
 }
 .diagram-center .engine-title {
-  font-family: 'Host Grotesk', var(--dp-typography-fallback);
+  font-family: var(--dp-font-display);
   font-size: 17px;
   font-weight: 700;
 }
@@ -322,7 +374,7 @@ header.site-header {
   letter-spacing: 0.04em;
 }
 .score-card-item .score-val {
-  font-family: 'Host Grotesk', var(--dp-typography-fallback);
+  font-family: var(--dp-font-display);
   font-size: 28px;
   font-weight: 800;
   color: #5b8df7;
@@ -402,7 +454,7 @@ table.dp-table {
 table.dp-table th {
   background: var(--dp-color-ground-muted);
   color: var(--dp-color-ink-secondary);
-  font-family: 'Host Grotesk', var(--dp-typography-fallback);
+  font-family: var(--dp-font-display);
   font-weight: 700;
   text-align: left;
   padding: 12px 14px;
@@ -485,7 +537,7 @@ table.dark-table {
 table.dark-table th {
   background: #1c2129;
   color: var(--dp-color-on-field-secondary);
-  font-family: 'Host Grotesk', var(--dp-typography-fallback);
+  font-family: var(--dp-font-display);
   font-weight: 600;
   text-align: left;
   padding: 10px 14px;
@@ -514,7 +566,7 @@ table.dark-table td {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Instrument Sans', var(--dp-typography-fallback);
+  font-family: var(--dp-font-sans); letter-spacing: -0.011em;
   font-size: var(--dp-typography-interface);
   font-weight: 600;
   padding: 10px 18px;
@@ -938,7 +990,7 @@ def index():
     <section class="hero-split">
       <div>
         <div class="hero-eyebrow">All-in-One Optimization Engine</div>
-        <h1 class="hero-title">Be Found, Answered, Cited, and Chosen by AI Search.</h1>
+        <h1 class="hero-title">Be <em class="italic-accent">Found</em>, <em class="italic-accent">Answered</em>, <em class="italic-accent">Cited</em>, and <span style="color:var(--dp-color-accent)">Chosen</span> by AI Search.</h1>
         <p class="hero-desc">
           The autonomous execution suite for modern brands. We audit traditional search, generative engines (ChatGPT & Claude), and AI buying agents—and output ready-to-merge code fixes.
         </p>
@@ -1432,7 +1484,7 @@ def scan_page():
   <main class="container" style="max-width:760px;padding-top:48px;padding-bottom:64px">
     <div style="text-align:center;margin-bottom:32px">
       <div class="hero-eyebrow">Zero-Friction AI Audit</div>
-      <h1 style="font-size:38px;margin-bottom:14px">Is Your Brand Invisible to <span style="color:var(--dp-color-accent)">ChatGPT & Google AI</span>?</h1>
+      <h1 style="font-size:38px;margin-bottom:14px">The engine that makes you <em class="italic-accent">visible</em> on <span style="color:var(--dp-color-accent)">ChatGPT, Perplexity & Google AI</span></h1>
       <p style="color:var(--dp-color-ink-secondary);font-size:17px;max-width:620px;margin:0 auto">
         Traditional SEO tools only track blue links. We audit your site across SEO, AEO, GEO, and AAO in 15 seconds.
       </p>
