@@ -17,6 +17,15 @@ class WordPressConnector(BaseConnector):
     name = "wordpress"
 
     def push(self, fix: dict) -> dict:
+        config = self._config()
+        if config.get("error"):
+            return config
+        return self._push_flow(fix, config)
+
+    def _config(self) -> dict:
+        """Connection facts. The direct transport reads the env app
+        password; the Composio-backed variant swaps this for the
+        managed connection (empty config, auth injected server side)."""
         url = (self._env("WP_API_URL") or "").rstrip("/")
         user = self._env("WP_USERNAME")
         password = self._env("WP_APP_PASSWORD")
@@ -26,24 +35,55 @@ class WordPressConnector(BaseConnector):
         ]
         if missing:
             return self._missing_config(missing)
+        return {"url": url, "user": user, "password": password}
 
+    def _push_flow(self, fix: dict, config: dict) -> dict:
         payload = self._payload(fix)
         target_url = fix.get("target_url") or payload.get("url") or ""
         if not target_url:
             return {"error": "target_url_missing"}
 
-        post = self._find_post(url, user, password, target_url)
+        post = self._find_post(target_url)
         if post.get("error"):
             return dict(post)
 
         ptype = (payload.get("type") or "meta_patch").lower()
         if ptype in ("meta_patch", "meta"):
-            return self._apply_meta_patch(url, user, password, post, payload)
+            return self._apply_meta_patch(post, payload)
         if ptype in ("schema_inject", "schema"):
-            return self._apply_schema_inject(url, user, password, post, payload)
+            return self._apply_schema_inject(post, payload)
         return {"error": f"unsupported payload type for wordpress: {ptype or '?'}"}
 
     # ---- WP REST ----------------------------------------------------------
+
+    # One normalized wire call ({'status_code','json','text'} or
+    # {'error': ...}). The managed-auth variant overrides only this
+    # method, so the patch flow runs unchanged through Composio without
+    # sending an Authorization header from here.
+    def _request(self, method: str, path: str, json_body: dict | None = None, params: dict | None = None) -> dict:
+        import httpx
+
+        base = (self._env("WP_API_URL") or "").rstrip("/")
+        headers = {
+            **self._auth(self._env("WP_USERNAME"), self._env("WP_APP_PASSWORD")),
+            "Accept": "application/json",
+        }
+        try:
+            r = httpx.request(
+                method.upper(),
+                f"{base}{path}",
+                headers=headers,
+                params=params,
+                json=json_body,
+                timeout=30,
+            )
+        except Exception as exc:
+            return {"error": f"http_error: {exc}"}
+        try:
+            parsed = r.json()
+        except ValueError:
+            parsed = {}
+        return {"status_code": r.status_code, "json": parsed, "text": r.text}
 
     def _auth(self, user: str, password: str) -> dict:
         import base64 as b64
@@ -51,31 +91,23 @@ class WordPressConnector(BaseConnector):
         token = b64.b64encode(f"{user}:{password}".encode()).decode()
         return {"Authorization": f"Basic {token}"}
 
-    def _find_post(self, url: str, user: str, password: str, target_url: str) -> dict:
-        import httpx
-
-        base = url.rstrip("/")
-        headers = {**self._auth(user, password), "Accept": "application/json"}
+    def _find_post(self, target_url: str) -> dict:
         for kind in ("posts", "pages"):
-            try:
-                r = httpx.get(
-                    f"{base}/wp-json/wp/v2/{kind}",
-                    params={"link": target_url, "_fields": "id,link,slug"},
-                    headers=headers,
-                    timeout=30,
-                )
-            except Exception as exc:
-                return {"error": f"http_error: {exc}"}
-            if r.status_code != 200:
-                return {"error": f"wp_api_{r.status_code}: {r.text[:200]}"}
-            rows = r.json() or []
+            r = self._request(
+                "GET",
+                f"/wp-json/wp/v2/{kind}",
+                params={"link": target_url, "_fields": "id,link,slug"},
+            )
+            if r.get("error"):
+                return {"error": r["error"]}
+            if r["status_code"] != 200:
+                return {"error": f"wp_api_{r['status_code']}: {r['text'][:200]}"}
+            rows = r["json"] or []
             if rows:
                 return {"kind": kind, "id": rows[0]["id"], "link": rows[0].get("link")}
         return {"error": "post_not_found_for_url", "target_url": target_url}
 
-    def _apply_meta_patch(self, url: str, user: str, password: str, post: dict, payload: dict) -> dict:
-        import httpx
-
+    def _apply_meta_patch(self, post: dict, payload: dict) -> dict:
         title = payload.get("title")
         desc = payload.get("meta_description") or payload.get("description")
         if not title and not desc:
@@ -95,19 +127,17 @@ class WordPressConnector(BaseConnector):
         if meta:
             body["meta"] = meta
 
-        try:
-            r = httpx.post(
-                f"{url.rstrip('/')}/wp-json/wp/v2/{post['kind']}/{post['id']}",
-                headers={**self._auth(user, password)},
-                json=body,
-                timeout=30,
-            )
-        except Exception as exc:
-            return {"error": f"http_error: {exc}"}
-        if r.status_code not in (200, 201):
-            return {"error": f"wp_patch_{r.status_code}: {r.text[:200]}"}
+        r = self._request(
+            "POST",
+            f"/wp-json/wp/v2/{post['kind']}/{post['id']}",
+            json_body=body,
+        )
+        if r.get("error"):
+            return {"error": r["error"]}
+        if r["status_code"] not in (200, 201):
+            return {"error": f"wp_patch_{r['status_code']}: {r['text'][:200]}"}
         applied = [k for k, present in (("title", title), ("excerpt/meta_description", desc)) if present]
-        data = r.json()
+        data = r["json"] or {}
         return {
             "success": True,
             "post_id": post["id"],
@@ -118,8 +148,7 @@ class WordPressConnector(BaseConnector):
             "connector": self.name,
         }
 
-    def _apply_schema_inject(self, url: str, user: str, password: str, post: dict, payload: dict) -> dict:
-        import httpx
+    def _apply_schema_inject(self, post: dict, payload: dict) -> dict:
         import json as jsonlib
 
         jsonld = payload.get("jsonld")
@@ -132,19 +161,16 @@ class WordPressConnector(BaseConnector):
         if not isinstance(jsonld, str):
             jsonld = jsonlib.dumps(jsonld, ensure_ascii=False)
 
-        try:
-            r = httpx.get(
-                f"{url.rstrip('/')}/wp-json/wp/v2/{post['kind']}/{post['id']}",
-                params={"context": "edit"},
-                headers=self._auth(user, password),
-                timeout=30,
-            )
-            if r.status_code != 200:
-                return {"error": f"wp_read_{r.status_code}: {r.text[:200]}"}
-            data = r.json()
-            content = (data.get("content") or {}).get("raw") or ""
-        except Exception as exc:
-            return {"error": f"http_error: {exc}"}
+        r = self._request(
+            "GET",
+            f"/wp-json/wp/v2/{post['kind']}/{post['id']}",
+            params={"context": "edit"},
+        )
+        if r.get("error"):
+            return {"error": r["error"]}
+        if r["status_code"] != 200:
+            return {"error": f"wp_read_{r['status_code']}: {r['text'][:200]}"}
+        content = ((r["json"] or {}).get("content") or {}).get("raw") or ""
 
         block = f'<script type="application/ld+json">\n{jsonld}\n</script>\n'
         if "application/ld+json" in content:
@@ -152,22 +178,19 @@ class WordPressConnector(BaseConnector):
                 "error": "schema_block_already_present",
                 "message": "post content already contains a JSON-LD script; merge manually to avoid duplicates.",
             }
-        new_content = block + content
-        try:
-            r = httpx.post(
-                f"{url.rstrip('/')}/wp-json/wp/v2/{post['kind']}/{post['id']}",
-                headers=self._auth(user, password),
-                json={"content": new_content},
-                timeout=30,
-            )
-        except Exception as exc:
-            return {"error": f"http_error: {exc}"}
-        if r.status_code not in (200, 201):
-            return {"error": f"wp_patch_{r.status_code}: {r.text[:200]}"}
+        r = self._request(
+            "POST",
+            f"/wp-json/wp/v2/{post['kind']}/{post['id']}",
+            json_body={"content": block + content},
+        )
+        if r.get("error"):
+            return {"error": r["error"]}
+        if r["status_code"] not in (200, 201):
+            return {"error": f"wp_patch_{r['status_code']}: {r['text'][:200]}"}
         return {
             "success": True,
             "post_id": post["id"],
-            "url": r.json().get("link") or post.get("link"),
+            "url": (r["json"] or {}).get("link") or post.get("link"),
             "changes_applied": ["jsonld"],
             "connector": self.name,
         }

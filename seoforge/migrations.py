@@ -519,6 +519,33 @@ CREATE TABLE IF NOT EXISTS webhook_events (
     )
 
 
+def _v12_composio_accounts(conn):
+    """Composio managed auth: one row per (tenant, toolkit) connection
+    attempt. Our own link ref identifies the handshake, the connected
+    account id comes from the server-side link response (never from a
+    browser), and status mirrors Composio verbatim (ACTIVE, INACTIVE,
+    FAILED, EXPIRED, REVOKED) or stays 'pending' until verified.
+    Append-only: existing tables are untouched."""
+    conn.executescript(
+        """
+CREATE TABLE IF NOT EXISTS composio_accounts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tenant_id TEXT NOT NULL,
+  toolkit TEXT NOT NULL,
+  composio_user_id TEXT NOT NULL,
+  session_id TEXT,
+  connected_account_id TEXT,
+  link_ref TEXT UNIQUE,
+  status TEXT DEFAULT 'pending',
+  created_at TEXT NOT NULL,
+  verified_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_composio_toolkit ON composio_accounts(toolkit, status);
+"""
+    )
+
+
 MIGRATIONS: list = [
     (1, "initial schema (pages + crawl engine tables)", _v1_initial_schema),
     (2, "ai_bot_ranges cache for AI-operator published IP ranges", _v2_ai_bot_ranges),
@@ -531,6 +558,7 @@ MIGRATIONS: list = [
     (9, "crawl response traces, heading fields, language and pagination evidence", _v9_crawl_evidence),
     (10, "rankra agent: agent_runs, the approval queue of staged fixes, agent memory", _v10_agent_tables),
     (11, "rankra billing: checkout intents and webhook idempotency for Dodo Payments", _v11_billing_dodo),
+    (12, "rankra integrations: composio managed-auth connected accounts per tenant and toolkit", _v12_composio_accounts),
 ]
 
 

@@ -115,6 +115,12 @@ class Settings:
     wp_username: str = os.getenv("WP_USERNAME", "")
     wp_app_password: str = os.getenv("WP_APP_PASSWORD", "")
 
+    # ---- Rankra integrations (Composio) ----
+    # Managed per-user auth + proxy execute; when set, connectors route
+    # provider calls through Composio (no tokens stored here). Direct
+    # env credentials above remain the fallback.
+    composio_api_key: str = os.getenv("COMPOSIO_API_KEY", "")
+
     # ---- Rankra billing (Dodo Payments) ----
     dodo_api_key: str = os.getenv("DODO_PAYMENTS_API_KEY", "")
     dodo_webhook_key: str = os.getenv("DODO_PAYMENTS_WEBHOOK_KEY", "")

@@ -75,7 +75,7 @@ When the user asks you to “do SEO” with Rankra:
 
 ## Stack influences (open source / integrations)
 
-Built from and alongside: **OpenSEO**, Ansvisor-style bot/rubric patterns, **Serpbear**-style rank engine concepts, optional **browser-use** for submissions, **Claude/OpenAI** for content when keys are set. Tenant/billing shell exists (`tenants.py`); **checkout wired via Dodo Payments** (hosted checkout sessions, Standard Webhooks webhook `/webhook/dodo`, per-plan subscription products).
+Built from and alongside: **OpenSEO**, Ansvisor-style bot/rubric patterns, **Serpbear**-style rank engine concepts, optional **browser-use** for submissions, **Claude/OpenAI** for content when keys are set. Tenant/billing shell exists (`tenants.py`); **checkout wired via Dodo Payments** (hosted checkout sessions, Standard Webhooks webhook `/webhook/dodo`, per-plan subscription products). **Site connectors route through Composio when `COMPOSIO_API_KEY` is set**: managed per-user auth + REST v3.1 `tools/execute/proxy` (Connect Link handshake verified server side in `composio_accounts`; no provider token stored here) with the direct GitHub-PAT / WP-app-password connectors as fallback and the ZIP bundle always available.
 
 ---
 

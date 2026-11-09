@@ -2071,6 +2071,7 @@ def agent_console():
       <a href="/console" class="brand"><span>Rankra</span><span class="accent-dot"></span><span class="badge-pill">Agent</span></a>
       <div class="nav-links">
         <a href="/console" class="nav-link">Console</a>
+        <a href="/console/connections" class="nav-link">Connections</a>
         <a href="/onboarding" class="nav-link">Setup</a>
         <a href="/export/bundle" class="btn btn-secondary" style="font-size:13px;padding:6px 14px">Fix Bundle</a>
       </div>
@@ -2120,19 +2121,244 @@ function toggleEdit(id) {{
 def _connector_status() -> list[tuple[str, str, str]]:
     import os
 
+    from . import composio
+
     out = []
+    if composio.enabled():
+        accounts = composio.list_accounts()
+        for toolkit, label in composio.TOOLKIT_LABELS.items():
+            latest = next((r for r in accounts if r["toolkit"] == toolkit), None)
+            if latest and latest.get("status") == "ACTIVE":
+                out.append((f"{label} (Composio)", "✅ Connected", "managed auth · proxy execute"))
+            elif latest and latest.get("status") == "pending":
+                out.append((f"{label} (Composio)", "🟡 Awaiting authorization", "finish the Connect Link, then Re-check"))
+            elif latest:
+                out.append((f"{label} (Composio)", f"⚠️ {latest.get('status')}", "reconnect required"))
+            else:
+                out.append((f"{label} (Composio)", "⚪ Not connected", "connect at /console/connections"))
     out.append(
         ("GitHub", "✅ Connected", f"repo {os.getenv('GITHUB_REPO')}")
         if os.getenv("GITHUB_TOKEN") and os.getenv("GITHUB_REPO")
-        else ("GitHub", "⚠️ Set GITHUB_TOKEN + GITHUB_REPO", "PR connector")
+        else ("GitHub", "⚠️ Set GITHUB_TOKEN + GITHUB_REPO", "direct fallback connector")
     )
     out.append(
         ("WordPress", "✅ Connected", os.getenv("WP_API_URL"))
         if os.getenv("WP_API_URL") and os.getenv("WP_USERNAME") and os.getenv("WP_APP_PASSWORD")
-        else ("WordPress", "⚠️ Set WP_API_URL + WP_USERNAME + WP_APP_PASSWORD", "page patch connector")
+        else ("WordPress", "⚠️ Set WP_API_URL + WP_USERNAME + WP_APP_PASSWORD", "direct fallback connector")
     )
     out.append(("ZIP fallback", "✅ Always available", "exports/agent_fixes"))
     return out
+
+
+# ------------------------------------------------------------ integrations (composio)
+
+
+@app.get("/console/connections", response_class=HTMLResponse)
+def connections_console():
+    import html as _html
+
+    from . import composio
+
+    latest: dict[str, dict] = {}
+    for row in composio.list_accounts():  # newest first
+        latest.setdefault(row["toolkit"], row)
+
+    cards = []
+    for toolkit, label in composio.TOOLKIT_LABELS.items():
+        row = latest.get(toolkit)
+        if row and row.get("status") == "ACTIVE":
+            pill, note = "✅ Connected", f"managed auth · account {_html.escape(str(row.get('connected_account_id')))}"
+        elif row and row.get("status") == "pending":
+            pill, note = "🟡 Awaiting authorization", "finish the Connect Link, then Re-check"
+        elif row:
+            pill, note = f"⚠️ {_html.escape(str(row.get('status')))}", "reconnect required"
+        else:
+            pill, note = "⚪ Not connected", "no provider token read from this host"
+        check = ""
+        if row and row.get("link_ref"):
+            check = (
+                f"<form method=\"post\" action=\"/console/connections/{toolkit}/check\" style=\"display:inline\">"
+                f"<input type=\"hidden\" name=\"ref\" value=\"{_html.escape(str(row['link_ref']))}\">"
+                f"<button class=\"btn btn-secondary\" style=\"margin-right:8px\">Re-check</button></form> "
+            )
+        cards.append(
+            f"<div class='qa-card' style='display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;align-items:center'>"
+            f"<div><b style='font-size:16px'>{label}</b> <span style='margin-left:10px'>{pill}</span>"
+            f"<p class='qa-meta'>{note}</p></div>"
+            f"<div>{check}"
+            f"<form method=\"post\" action=\"/console/connections/{toolkit}/connect\" style=\"display:inline\">"
+            f"<button class=\"btn btn-primary\">{'Reconnect' if row else 'Connect'}</button></form></div></div>"
+        )
+    if composio.enabled():
+        how = (
+            "<p style='color:var(--dp-color-ink-secondary);font-size:14px'>When a toolkit is connected here,"
+            " its shipments ride the managed connection (Composio proxy execute; no provider token is stored"
+            " or read on this host). The direct env credentials stay available as a fallback, and the ZIP"
+            " bundle always ships.</p>"
+        )
+    else:
+        how = (
+            "<p style='color:var(--dp-color-ink-secondary);font-size:14px'>No <code>COMPOSIO_API_KEY</code> on"
+            " this host, so connectors fall back to direct env credentials (GITHUB_TOKEN / WP_*). Set the key"
+            " to connect accounts here and stop storing provider tokens.</p>"
+        )
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Site Connections — Rankra</title>
+  {DESIGN_SYSTEM_HEAD}
+  <style>
+    .qa-card {{ border: var(--dp-border-hairline) solid var(--dp-color-rule); border-radius: var(--dp-radius-panel);
+                background: var(--dp-color-panel); padding: 18px; margin-bottom: 16px; }}
+    .qa-meta {{ color: var(--dp-color-ink-secondary); font-size: 13px; margin: 6px 0 0; }}
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a href="/console" class="brand"><span>Rankra</span><span class="accent-dot"></span><span class="badge-pill">Agent</span></a>
+      <div class="nav-links">
+        <a href="/console" class="nav-link">Console</a>
+        <a href="/console/agent" class="nav-link">Agent</a>
+        <a href="/onboarding" class="nav-link">Setup</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="padding-top:36px;padding-bottom:64px">
+    <section class="white-panel">
+      <h1 style="font-size:28px">Site Connections</h1>
+      <p style="color:var(--dp-color-ink-secondary);font-size:14px">
+        Managed per-user auth for the site connectors, via Composio. {_html.escape(str(settings.site_url))}
+      </p>
+      {how}
+      <div style="margin-top:16px">{''.join(cards)}</div>
+    </section>
+  </main>
+</body>
+</html>"""
+
+
+@app.post("/console/connections/{toolkit}/connect", include_in_schema=False)
+def connections_connect(request: Request, toolkit: str):
+    """Create the managed-auth handshake and send the browser to the
+    Connect Link. The pending row carries OUR ref; nothing is trusted
+    from the browser on the way back."""
+    import html as _html
+
+    from fastapi.responses import RedirectResponse
+
+    from . import composio
+    from . import tenants
+
+    if toolkit not in composio.TOOLKIT_CONNECTORS:
+        return HTMLResponse(
+            "<h1>Unknown toolkit</h1><p><a href='/console/connections'>Back to connections</a></p>", status_code=400
+        )
+    tenant = tenants.ensure_owner()
+    result = composio.start_connection(tenant["id"], toolkit, str(request.base_url).rstrip("/"))
+    if result.get("error") == "composio_not_configured":
+        return HTMLResponse(
+            "<h1>Composio not configured</h1><p>Set <code>COMPOSIO_API_KEY</code> in .env so connectors"
+            " can use managed auth; direct env credentials still work meanwhile.</p>"
+            "<p><a href='/console/connections'>Back to connections</a></p>",
+            status_code=503,
+        )
+    if result.get("error"):
+        return HTMLResponse(
+            f"<h1>Could not start the connection</h1><p><code>{_html.escape(str(result['error']))}</code></p>"
+            "<p><a href='/console/connections'>Back to connections</a></p>",
+            status_code=502,
+        )
+    return RedirectResponse(result["redirect_url"], status_code=303)
+
+
+def _connection_status_page(toolkit: str, result: dict) -> HTMLResponse:
+    """One render for the callback and the Re-check route (same rules)."""
+    import html as _html
+
+    from . import composio
+
+    label = composio.TOOLKIT_CONNECTORS.get(toolkit, toolkit)
+    status = str(result.get("status") or "")
+    error = result.get("error")
+    ref = _html.escape(str(result.get("row", {}).get("link_ref") or "")) if result.get("row") else ""
+    back = "<a class='btn btn-secondary' href='/console/connections'>Back to connections</a>"
+    if error:
+        icon, heading, detail, action = "🛰️", "Could not reach Composio", (
+            f"<code>{_html.escape(str(error))}</code> - the connection stays pending; retry the Re-check."
+        ), back
+        state_code = 502
+    elif status == "ACTIVE":
+        icon, heading, detail, action = "✅", "Connected", (
+            f"<b>{_html.escape(label)}</b> connects through Composio managed auth: provider calls are signed"
+            " server side and no provider token is stored on this host."
+        ), "<a class='btn btn-primary' href='/console/agent'>Open the agent</a> " + back
+        state_code = 200
+    elif status in ("pending", "INACTIVE"):
+        icon, heading, detail, action = "🟡", "Almost there", (
+            "Authorization is not confirmed yet. Finish the Connect Link in the provider, then re-check."
+        ), (
+            f"<form method=\"post\" action=\"/console/connections/{toolkit}/check\" style=\"display:inline\">"
+            f"<input type=\"hidden\" name=\"ref\" value=\"{ref}\">"
+            f"<button class=\"btn btn-primary\">Re-check now</button></form> " + back
+        )
+        state_code = 200
+    elif status in composio.STATUS_TERMINAL:
+        icon, heading, detail, action = "🔌", "Connection ended", (
+            f"{_html.escape(label)} reported <code>{status}</code>. Reconnect to resume shipping through it."
+        ), back
+        state_code = 200
+    else:  # unknown_ref or anything unmapped: refuse to invent a state
+        icon, heading, detail, action = "❓", "Unknown connection", (
+            "This callback ref matches no pending connection attempt - the handshake may have expired."
+            " Start a new connection."
+        ), back
+        state_code = 404
+    return HTMLResponse(f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Site Connections — Rankra</title>{DESIGN_SYSTEM_HEAD}</head>
+<body><main class="container" style="max-width:640px;padding-top:56px">
+  <div class="card" style="padding:36px;text-align:center">
+    <h1 style="font-size:28px">{icon} {heading}</h1>
+    <p style="color:var(--dp-color-ink-secondary);margin:12px 0">{detail}</p>
+    <div style="margin-top:16px">{action}</div>
+  </div>
+</main></body></html>""", status_code=state_code)
+
+
+@app.get("/console/connections/{toolkit}/callback", include_in_schema=False)
+def connections_callback(toolkit: str, ref: str = ""):
+    """The Connect Link's callback_url lands here with only the ref we
+    generated; the connected-account id and its status come from our
+    row plus Composio's API, never from the request."""
+    from . import composio
+
+    if toolkit not in composio.TOOLKIT_CONNECTORS:
+        return HTMLResponse(
+            "<h1>Unknown toolkit</h1><p><a href='/console/connections'>Back to connections</a></p>", status_code=400
+        )
+    row = composio.pending_row(ref)
+    result: dict = {"status": "unknown_ref"}
+    if row and row.get("toolkit") == toolkit:
+        result = composio.verify(ref)
+    return _connection_status_page(toolkit, result)
+
+
+@app.post("/console/connections/{toolkit}/check", include_in_schema=False)
+def connections_check(toolkit: str, ref: str = Form("")):
+    from . import composio
+
+    if toolkit not in composio.TOOLKIT_CONNECTORS:
+        return HTMLResponse(
+            "<h1>Unknown toolkit</h1><p><a href='/console/connections'>Back to connections</a></p>", status_code=400
+        )
+    row = composio.pending_row(ref)
+    result: dict = {"status": "unknown_ref"}
+    if row and row.get("toolkit") == toolkit:
+        result = composio.verify(ref)
+    return _connection_status_page(toolkit, result)
 
 
 def _pending_fix_card(f: dict) -> str:

@@ -3,12 +3,30 @@
 Every connector returns ``{"success": True, ...}`` or ``{"error": "..."}``
 and never raises out of ``push()`` - a failed ship must end up as a
 recorded ``failed`` approval_queue row, not a crashed request.
+
+Routing: when COMPOSIO_API_KEY is set AND a verified connected account
+exists for the toolkit, the managed-auth variant ships the fix (no
+provider token in this process); otherwise the direct env-credential
+connector runs. Unconfigured toolkits return honest not_configured
+errors, and unknown names always fall back to the ZIP bundle.
 """
 from __future__ import annotations
 
 
 def get_connector(name: str):
     name = (name or "").strip().lower()
+    toolkit = {"github": "github", "wordpress": "wordpress"}.get(name)
+    if toolkit:
+        from .. import composio
+
+        if composio.enabled():
+            account = composio.active_account(toolkit)
+            if account:
+                from .managed_auth import ComposioGitHubConnector, ComposioWordPressConnector
+
+                if toolkit == "github":
+                    return ComposioGitHubConnector(account)
+                return ComposioWordPressConnector(account)
     if name == "github":
         from .github import GitHubConnector
 

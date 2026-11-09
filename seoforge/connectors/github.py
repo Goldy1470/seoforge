@@ -19,15 +19,30 @@ class GitHubConnector(BaseConnector):
     name = "github"
 
     def push(self, fix: dict) -> dict:
+        config = self._config()
+        if config.get("error"):
+            return config
+        return self._push_flow(fix, config)
+
+    def _config(self) -> dict:
+        """Connection facts. The direct transport reads the env PAT; the
+        Composio-backed variant swaps this method for the managed
+        connection (GITHUB_REPO stays: it maps URLs to a repository)."""
         token = self._env("GITHUB_TOKEN")
         repo = self._env("GITHUB_REPO")
         base_branch = self._env("GITHUB_BASE_BRANCH", "main")
         missing = [k for k, v in (("GITHUB_TOKEN", token), ("GITHUB_REPO", repo)) if not v]
         if missing:
             return self._missing_config(missing)
+        return {"token": token, "repo": repo, "base_branch": base_branch}
 
+    def _push_flow(self, fix: dict, config: dict) -> dict:
         payload = self._payload(fix)
         target_url = fix.get("target_url") or payload.get("url") or ""
+        token = config.get("token") or ""
+        repo = config["repo"]
+        base_branch = config.get("base_branch") or "main"
+
         file_path = self._resolve_file_path(token, repo, base_branch, target_url, payload)
         if not file_path:
             return {
@@ -71,6 +86,33 @@ class GitHubConnector(BaseConnector):
             "changes_applied": applied,
             "connector": self.name,
         }
+
+    # ---- GitHub HTTP seam --------------------------------------------------
+    #
+    # One normalized wire call ({'status_code','json','text'} or
+    # {'error': ...}). The managed-auth variant overrides only this
+    # method, so the whole PR flow runs unchanged through Composio
+    # without this transport seeing any token.
+
+    def _request(self, method: str, path: str, json_body: dict | None = None, params: dict | None = None) -> dict:
+        import httpx
+
+        try:
+            r = httpx.request(
+                method.upper(),
+                f"{API}{path}",
+                headers=self._headers(self._env("GITHUB_TOKEN")),
+                params=params,
+                json=json_body,
+                timeout=30,
+            )
+        except Exception as exc:
+            return {"error": f"http_error: {exc}"}
+        try:
+            parsed = r.json()
+        except ValueError:
+            parsed = {}
+        return {"status_code": r.status_code, "json": parsed, "text": r.text}
 
     # ---- mapping ----------------------------------------------------------
 
@@ -136,19 +178,12 @@ class GitHubConnector(BaseConnector):
     # ---- GitHub API -------------------------------------------------------
 
     def _get_content(self, path: str, token: str) -> tuple[str | None, dict]:
-        import httpx
-
-        try:
-            r = httpx.get(
-                f"{API}{path}",
-                headers=self._headers(token),
-                timeout=30,
-            )
-        except Exception as exc:
-            return f"http_error: {exc}", {}
-        if r.status_code != 200:
-            return f"github_api_{r.status_code}: {r.text[:200]}", {}
-        return None, r.json()
+        r = self._request("GET", path)
+        if r.get("error"):
+            return r["error"], {}
+        if r["status_code"] != 200:
+            return f"github_api_{r['status_code']}: {r['text'][:200]}", {}
+        return None, r["json"]
 
     def _get_file(self, token: str, repo: str, file_path: str, branch: str) -> dict:
         error, data = self._get_content(
@@ -162,79 +197,67 @@ class GitHubConnector(BaseConnector):
         }
 
     def _create_branch(self, token: str, repo: str, base_branch: str, branch: str) -> dict:
-        error, ref = self._get_content(f"/repos/{repo}/git/ref/heads/{quote(base_branch)}", token)
+        error, ref_data = self._get_content(f"/repos/{repo}/git/ref/heads/{quote(base_branch)}", token)
         if error:
             return {"error": f"base_branch_missing: {error}"}
-        base_sha = ref.get("object", {}).get("sha")
+        base_sha = (ref_data.get("object") or {}).get("sha")
         if not base_sha:
             return {"error": "base_branch_sha_unknown"}
-        import httpx
-
-        try:
-            r = httpx.post(
-                f"{API}/repos/{repo}/git/refs",
-                headers=self._headers(token),
-                json={"ref": f"refs/heads/{branch}", "sha": base_sha},
-                timeout=30,
-            )
-        except Exception as exc:
-            return {"error": f"http_error: {exc}"}
-        if r.status_code not in (200, 201):
-            return {"error": f"branch_create_{r.status_code}: {r.text[:200]}"}
+        r = self._request(
+            "POST",
+            f"/repos/{repo}/git/refs",
+            json_body={"ref": f"refs/heads/{branch}", "sha": base_sha},
+        )
+        if r.get("error"):
+            return {"error": r["error"]}
+        if r["status_code"] not in (200, 201):
+            return {"error": f"branch_create_{r['status_code']}: {r['text'][:200]}"}
         return {"ref": branch, "sha": base_sha}
 
     def _commit_file(self, token: str, repo: str, file_path: str, content: str, sha: str, branch: str, message: str) -> dict:
         import base64
-        import httpx
 
-        try:
-            r = httpx.put(
-                f"{API}/repos/{repo}/contents/{quote(file_path)}",
-                headers=self._headers(token),
-                json={
-                    "message": message,
-                    "branch": branch,
-                    "sha": sha,
-                    "content": base64.b64encode(content.encode("utf-8")).decode(),
-                },
-                timeout=30,
-            )
-        except Exception as exc:
-            return {"error": f"http_error: {exc}"}
-        if r.status_code not in (200, 201):
-            return {"error": f"commit_{r.status_code}: {r.text[:200]}"}
-        return {"commit_sha": r.json().get("commit", {}).get("sha")}
+        r = self._request(
+            "PUT",
+            f"/repos/{repo}/contents/{quote(file_path)}",
+            json_body={
+                "message": message,
+                "branch": branch,
+                "sha": sha,
+                "content": base64.b64encode(content.encode("utf-8")).decode(),
+            },
+        )
+        if r.get("error"):
+            return {"error": r["error"]}
+        if r["status_code"] not in (200, 201):
+            return {"error": f"commit_{r['status_code']}: {r['text'][:200]}"}
+        return {"commit_sha": (r["json"] or {}).get("commit", {}).get("sha")}
 
     def _open_pr(self, token: str, repo: str, base_branch: str, branch: str, fix: dict, applied: list[str], target_url: str) -> dict:
-        import httpx
-
-        body = self._pr_body(fix, applied, target_url)
-        try:
-            r = httpx.post(
-                f"{API}/repos/{repo}/pulls",
-                headers=self._headers(token),
-                json={
-                    "title": f"[Rankra] {fix.get('fix_description') or fix.get('opp_type') or 'SEO fix'}",
-                    "head": branch,
-                    "base": base_branch,
-                    "body": body,
-                },
-                timeout=30,
-            )
-        except Exception as exc:
-            return {"error": f"http_error: {exc}"}
-        if r.status_code not in (200, 201):
-            return {"error": f"pr_{r.status_code}: {r.text[:200]}"}
-        data = r.json()
+        body_text = self._pr_body(fix, applied, target_url)
+        r = self._request(
+            "POST",
+            f"/repos/{repo}/pulls",
+            json_body={
+                "title": f"[Rankra] {fix.get('fix_description') or fix.get('opp_type') or 'SEO fix'}",
+                "head": branch,
+                "base": base_branch,
+                "body": body_text,
+            },
+        )
+        if r.get("error"):
+            return {"error": r["error"]}
+        if r["status_code"] not in (200, 201):
+            return {"error": f"pr_{r['status_code']}: {r['text'][:200]}"}
+        data = r["json"] or {}
         # labels are best effort: they must never fail the PR
         number = data.get("number")
         if number:
             try:
-                httpx.post(
-                    f"{API}/repos/{repo}/issues/{number}/labels",
-                    headers=self._headers(token),
-                    json={"labels": ["rankra", "seo"]},
-                    timeout=15,
+                self._request(
+                    "POST",
+                    f"/repos/{repo}/issues/{number}/labels",
+                    json_body={"labels": ["rankra", "seo"]},
                 )
             except Exception:
                 pass
