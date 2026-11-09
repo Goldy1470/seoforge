@@ -82,8 +82,11 @@ def publish_to_wordpress(
 
 def deploy_local_repo(repo_path: str | None = None) -> dict:
     """Copies generated llms.txt, llms-full.txt, and robots.txt to a local Next.js / Astro public folder."""
-    dest = Path(repo_path or os.getenv("LOCAL_REPO_PUBLIC_DIR", ""))
-    if not dest.exists():
+    configured = repo_path or os.getenv("LOCAL_REPO_PUBLIC_DIR", "")
+    if not configured:
+        return {"status": "skipped", "message": "LOCAL_REPO_PUBLIC_DIR is not configured."}
+    dest = Path(configured)
+    if not dest.is_dir():
         return {
             "status": "skipped",
             "message": "LOCAL_REPO_PUBLIC_DIR not configured or path does not exist.",

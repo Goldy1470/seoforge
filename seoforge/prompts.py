@@ -396,12 +396,7 @@ def parse_response(
         )
         comp_citations = 0
         if comp.get("domain"):
-            like = str(comp["domain"]).lower()
-            comp_citations = sum(
-                1
-                for cite in cites
-                if like in str(cite.get("url") or "").lower()
-            )
+            comp_citations = count_own_domain_citations(cites, [comp["domain"]])
         competitor_mentions.append(
             {
                 "competitor_id": comp.get("id"),

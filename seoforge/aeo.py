@@ -5,7 +5,7 @@ import json
 import os
 import re
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 
@@ -46,6 +46,14 @@ def load_categories() -> list[dict]:
             "directories": [],
         }
     ]
+
+
+def site_categories() -> list[dict]:
+    """Use explicit customer categories when present; keep templates as fallback."""
+    host = (urlsplit(settings.site_url).hostname or "").lower().removeprefix("www.")
+    categories = load_categories()
+    matched = [category for category in categories if host in category.get("domains", [])]
+    return matched or [category for category in categories if not category.get("domains")]
 
 
 def category_page(category_id: str) -> dict:
@@ -104,7 +112,7 @@ def stage_found(site: str | None = None) -> dict:
     except Exception:
         llms_full = False
     score = round(
-        100 * (
+        (
             (named / total) * 25
             + 20 * llms
             + 10 * llms_full
@@ -188,7 +196,7 @@ def stage_answered(category: dict, pages: list[str]) -> dict:
     n = len(ok)
     return {
         "stage": "answered",
-        "score": round(100 * (matched / n * 40 + schema / n * 25 + defs / n * 20 + heads / n * 15)),
+        "score": round(matched / n * 40 + schema / n * 25 + defs / n * 20 + heads / n * 15),
         "checks": checks,
         "fixes": [
             *(["lead each page with a 40-70 word literal answer to the page's main question (the part AI quotes)"] if matched < n else []),
@@ -206,7 +214,9 @@ def stage_cited() -> dict:
     cited_ratio = None
     if row:
         p = json.loads(row["payload"])
-        cited_ratio = round(100 * p.get("cited", 0) / max(p.get("total", 1), 1))
+        measured = p.get("measured", p.get("total", 0))
+        if measured:
+            cited_ratio = round(100 * p.get("cited", 0) / measured)
     fixes = [] if row else [
         "run ai_citation_check on your money questions (the actual citation test)"
     ]
@@ -273,7 +283,7 @@ def stage_chosen(category: dict, pages: list[str]) -> dict:
     if not checks:
         return {"stage": "chosen", "score": 0, "fixes": ["category key pages unreachable - cannot verify act-on-it signals"]}
     n = len(checks)
-    score = round(100 * (
+    score = round((
         sum(1 for c in checks if c["offer_schema"]) / n * 20
         + sum(1 for c in checks if c["review_schema"]) / n * 20
         + sum(1 for c in checks if c["price_or_cta_visible"]) / n * 25
@@ -294,7 +304,7 @@ def stage_chosen(category: dict, pages: list[str]) -> dict:
 
 
 def funnel_audit(category_id: str | None = None, persist: bool = True) -> dict:
-    category = category_page(category_id) if category_id else (load_categories()[0])
+    category = category_page(category_id) if category_id else (site_categories()[0])
     pages = _live_pages(category)
     stages = {
         "found": stage_found(),
@@ -319,7 +329,7 @@ def funnel_audit(category_id: str | None = None, persist: bool = True) -> dict:
 
 def funnel_matrix() -> list[dict]:
     rows = []
-    for c in load_categories():
+    for c in site_categories():
         r = funnel_audit(c["id"], persist=False)
         rows.append(
             {
@@ -352,7 +362,7 @@ def llms_full_txt_from_crawl(top_n: int = 200) -> str:
         "## Categories we serve",
     ]
     body = []
-    for c in load_categories():
+    for c in site_categories():
         head.append(f"- {c['name']}: {'; '.join(c.get('money_patterns', [])[:2])}")
         pages = [r for r in rows if any(p in r["url"] for p in c.get("key_pages", []))]
         for r in pages[:6]:

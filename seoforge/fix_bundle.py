@@ -16,12 +16,25 @@ import csv
 import datetime as dt
 import io
 import json
+import re
 import zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import aeo, ai_bots, db, geo, onpage, paa, preferred, struct
 from .config import ROOT, settings
+
+_PLACEHOLDER = re.compile(r"\{\{[^}]+\}\}")
+
+
+def _validate_no_placeholders(text: str, filename: str) -> None:
+    """Unfilled `{{placeholder}}` strings must never reach customers: they
+    are template residue, and shipping them makes the bundle look broken."""
+    found = _PLACEHOLDER.findall(text or "")
+    if found:
+        raise ValueError(
+            f"{filename} contains unfilled placeholders: {sorted(set(found))[:10]}"
+        )
 
 
 def _safe(fn, default=None):
@@ -327,29 +340,34 @@ def generate(output_dir: str | None = None) -> str:
     }
 
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        def write(name: str, text: str) -> None:
+            text = str(text)
+            _validate_no_placeholders(text, name)
+            zf.writestr(name, text)
+
         # 1. robots.txt
-        zf.writestr("robots_suggested.txt", robots_suggested())
+        write("robots_suggested.txt", robots_suggested())
 
         # 2. llms.txt & llms-full.txt
         llms_txt = _safe(lambda: geo.llms_txt_from_crawl(), default=f"# {settings.brand_name}\nSite summary for AI agents.\n")
-        zf.writestr("llms.txt", llms_txt)
+        write("llms.txt", llms_txt)
 
         llms_full = _safe(lambda: aeo.llms_full_txt_from_crawl(), default=f"# {settings.brand_name} Full Corpus\n")
-        zf.writestr("llms-full.txt", llms_full)
+        write("llms-full.txt", llms_full)
 
         # 3. Schemas
         schemas = schemas_bundle()
         stats["schemas_count"] = len(schemas)
         for rel_path, content in schemas:
-            zf.writestr(rel_path, content)
+            write(rel_path, content)
 
         # 4. Preferred Sources button
-        zf.writestr("preferred_sources_button.html", preferred_button_html())
+        write("preferred_sources_button.html", preferred_button_html())
 
         # 5. Titles & Metas CSV
         csv_content = titles_metas_csv()
         stats["titles_count"] = max(0, len(csv_content.strip().splitlines()) - 1)
-        zf.writestr("titles_metas.csv", csv_content)
+        write("titles_metas.csv", csv_content)
 
         # 6. Content briefs from PAA
         scaffolds = _safe(lambda: paa.page_scaffold(min_questions=2, limit=10), default={})
@@ -360,9 +378,9 @@ def generate(output_dir: str | None = None) -> str:
                 md_path = info.get("markdown")
                 if md_path and Path(md_path).exists():
                     name = Path(md_path).name
-                    zf.writestr(f"content_briefs/{name}", Path(md_path).read_text(encoding="utf-8"))
+                    write(f"content_briefs/{name}", Path(md_path).read_text(encoding="utf-8"))
 
         # 7. Summary report
-        zf.writestr("REPORT.md", generate_report_md(stats))
+        write("REPORT.md", generate_report_md(stats))
 
     return str(zip_path)

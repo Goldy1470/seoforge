@@ -37,17 +37,17 @@ def _cluster_key(q: str) -> str:
     return " ".join(keep[:2]) or q[:30]
 
 
-def _paa_from_serp(keyword: str) -> list[str]:
+async def _paa_from_serp(keyword: str) -> list[str]:
     m = settings.serp_method
     if m in ("auto", "dataforseo") and settings.dataforseo_login:
         from .keywords import serp
 
-        data = asyncio.run(serp(keyword))
+        data = await serp(keyword)
         return list(dict.fromkeys(data.get("people_also_ask") or []))
     if m in ("auto", "browser") and settings.browser_agent != "off":
         from .browser_agent import paa_expand
 
-        return asyncio.run(paa_expand(keyword))
+        return await paa_expand(keyword)
     raise SystemExit(
         "No SERP source set. Set DATAFORSEO_LOGIN/PASSWORD or SEOFORGE_BROWSER_AGENT=browseruse "
         "with playwright installed."
@@ -73,7 +73,7 @@ async def build_paa_tree(
             continue
         seen.add(current)
         try:
-            qs = _paa_from_serp(current)
+            qs = await _paa_from_serp(current)
         except SystemExit:
             raise
         except Exception as exc:
@@ -99,7 +99,7 @@ async def build_paa_tree(
 
     build_list = generate_build_list(limit=200)
     db.finish_job(job_id, {"questions": len(rows), "unique": len(seen)})
-    return {"job_id": job_id, "new_rows": rows, "build_list_preview": build_list[:10]}
+    return {"job_id": job_id, "new_rows": rows, "build_list_preview": (build_list.get("pages") or [])[:10]}
 
 
 def add_query(question: str, seed: str, parent: str | None, depth: int) -> None:

@@ -49,7 +49,9 @@ def cost_model(openseo_hosted: bool = False) -> dict:
         "seoforge_stack_total": round(total, 2),
         "savings_usd_month": round(semrush - total, 2),
         "savings_pct": round(100 * (semrush - total) / semrush, 1),
-        "note": "DataForSEO usage varies with volume; light-agency usage ≈ $10-30/mo. Self-host OpenSEO = $0 hosting on Cloudflare free plan.",
+        "estimate_only": True,
+        "excluded_costs": ["hosting", "model usage", "SERP providers", "browser execution", "support", "taxes"],
+        "note": "Planning estimate, not measured spend. DataForSEO usage varies with volume; light-agency usage ≈ $10-30/mo. Self-host OpenSEO = $0 hosting on Cloudflare free plan.",
     }
 
 

@@ -24,7 +24,7 @@ def _gsc_striking(rows: list[dict], lo=5, hi=20, min_impr=50) -> list[dict]:
                 "target": f'{p} [{q}]',
                 "impact": round(impact, 1),
                 "effort": 2,
-                "sources": ["gsc", "crawl"],
+                "sources": ["gsc"],
                 "evidence": {
                     "query": q,
                     "page": p,
@@ -51,7 +51,7 @@ def _gsc_lowctr(rows: list[dict], min_impr=500, max_ctr=0.02) -> list[dict]:
                 "target": p,
                 "impact": min(10, r["impressions"] / 400),
                 "effort": 1,
-                "sources": ["gsc", "crawl"],
+                "sources": ["gsc"],
                 "evidence": {
                     "query": q,
                     "impressions": int(r["impressions"]),
@@ -107,7 +107,7 @@ def _paa_build_list(min_questions=3) -> list[dict]:
                 "target": p["path"],
                 "impact": min(10, p["questions"] * 1.2 + (3 if p["intent"] in ("commercial", "comparison") else 1)),
                 "effort": 3,
-                "sources": ["paa", "gsc", "dataforseo"],
+                "sources": ["paa"],
                 "evidence": {
                     "title": p["title"],
                     "questions": p["questions"],
@@ -313,6 +313,7 @@ def _ai_visibility_gap() -> list[dict]:
 def _dedupe_score(items: list[dict]) -> list[dict]:
     best: dict[tuple, dict] = {}
     for it in items:
+        it["sources"] = sorted({"crawl" if source == "crawler" else source for source in it.get("sources", [])})
         key = (it["type"], it["target"])
         it["score"] = round(it["impact"] / max(it["effort"], 0.5), 2)
         it["evidence"] = it.get("evidence", {})
@@ -351,20 +352,19 @@ def recompute(include_volume: bool = True, persist: bool = True) -> dict:
         items += _gsc_striking(rows)
         items += _gsc_lowctr(rows)
         items += _gsc_cannibal(rows)
-    items += _paa_build_list()
-    items += _crawl_thin()
-    items += _internal_orphans()
-    items += _noindex_in_sitemap()
-    items += _cwv_slow()
-    try:
-        from . import onpage, technical
-
-        items += onpage.opportunities()
-        items += technical.opportunities()
-    except Exception:
-        pass
-    items += _backlink_directories()
-    items += _ai_visibility_gap()
+    from . import onpage, technical
+    source_errors = {}
+    for name, collector in (
+        ("paa", _paa_build_list), ("crawl", _crawl_thin),
+        ("links", _internal_orphans), ("sitemap", _noindex_in_sitemap),
+        ("cwv", _cwv_slow), ("onpage", onpage.opportunities),
+        ("technical", technical.opportunities), ("backlinks", _backlink_directories),
+        ("geo", _ai_visibility_gap),
+    ):
+        try:
+            items += collector()
+        except (Exception, SystemExit) as exc:
+            source_errors[name] = f"{type(exc).__name__}: {str(exc)[:160]}"
 
     if include_volume:
         seed_queries = [i["evidence"].get("query", "") for i in items if i["type"] == "promote_to_top5"]
@@ -385,9 +385,11 @@ def recompute(include_volume: bool = True, persist: bool = True) -> dict:
     top = items[:25]
     return {
         "count": len(items),
+        "status": "incomplete" if source_errors else "done",
+        "source_errors": source_errors,
         "quick_wins": [i for i in items if i["effort"] <= 1][:10],
         "top": top,
-        "source_mix": {"gsc": has_gsc},
+        "source_mix": {source: any(source in item["sources"] for item in items) for source in SOURCE_WEIGHT},
     }
 
 

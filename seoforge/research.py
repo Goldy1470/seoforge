@@ -44,7 +44,7 @@ def _offered(explicit: list[str] | None) -> list[str]:
         rows = conn.execute("SELECT title FROM products").fetchall()
     names = [r["title"] for r in rows if r["title"]]
     if not names:
-        names = [c["id"].replace("-", " ") for c in aeo.load_categories()]
+        names = [c["id"].replace("-", " ") for c in aeo.site_categories()]
     return names
 
 
@@ -77,7 +77,7 @@ def audience_problems(products: list[str] | None = None, limit: int = 40) -> dic
     src["paa_questions"] = [r["question"] for r in paa]
     src["category_questions"] = [
         q.format(brand=settings.brand_name)
-        for c in aeo.load_categories()
+        for c in aeo.site_categories()
         for q in c.get("seed_questions", [])
     ]
     src["generated_problem_drills"] = [p for n in _offered(products) for p in _problems_for(n)]

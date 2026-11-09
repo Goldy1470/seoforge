@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from urllib.parse import urljoin
+import hashlib
+import json
+from decimal import Decimal, InvalidOperation
 
 from .config import settings
 
@@ -71,7 +74,7 @@ def faq(qa_pairs: list[tuple[str, str]] | list[dict]) -> dict:
     return {
         **CTA,
         "@type": "FAQPage",
-        "@id": f"{settings.site_url.rstrip('/')}/#faq{abs(hash(tuple(i['name'] for i in items)))}",
+        "@id": f"{settings.site_url.rstrip('/')}/#faq{hashlib.sha256(json.dumps(items, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]}",
         "mainEntity": items,
     }
 
@@ -95,6 +98,21 @@ def product(
     Google review snippet requirements: reviewer must be author name or org.
     Attach `reviews=[{"author","rating":1-5,"text","date"}]`.
     """
+    try:
+        amount = Decimal(str(price))
+        if not amount.is_finite() or amount < 0:
+            raise ValueError("Product price must be a finite non-negative amount")
+    except InvalidOperation as exc:
+        raise ValueError("Product price is not a number") from exc
+    for review in reviews or []:
+        try:
+            rating = float(review.get("rating"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Review must include a numeric rating") from exc
+        if not 1 <= rating <= 5:
+            raise ValueError("Review rating must be between 1 and 5; it is never silently clamped")
+        if not str(review.get("author") or "").strip():
+            raise ValueError("Review requires its actual author name")
     site = settings.site_url.rstrip("/")
     schema = {
         **CTA,
@@ -116,7 +134,6 @@ def product(
             "price": price,
             "availability": f"https://schema.org/{'InStock' if availability.lower() in {'in stock', 'instock'} else 'OutOfStock' if 'out' in availability.lower() else availability}",
             "itemCondition": "https://schema.org/NewCondition",
-            "priceValidUntil": _next_quarter(),
         },
     }
     if gtin:

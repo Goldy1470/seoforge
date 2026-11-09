@@ -17,6 +17,7 @@ import datetime as dt
 import json
 import os
 import re
+import warnings
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -102,7 +103,16 @@ def _llm_generate(prompt: str, system: str = "") -> str | None:
 
 
 def _template_article(keyword: str, questions: list[str], brand: str, site_url: str) -> str:
-    """Algorithmic synthesis engine used when no LLM API key is present."""
+    """Algorithmic synthesis engine used when no LLM API key is present.
+
+    Structural scaffolding only: every statistic-shaped sentence is a
+    [DATA NEEDED] placeholder, never an invented number."""
+    warnings.warn(
+        "content_gen: running offline fallback. Output contains structural scaffolding only. "
+        "Review all [DATA NEEDED] placeholders before publishing.",
+        UserWarning,
+        stacklevel=2,
+    )
     kw_title = keyword.strip().title()
     brand_name = brand or settings.brand_name
     primary_q = questions[0] if questions else f"What is {keyword.lower()}?"
@@ -125,10 +135,10 @@ def _template_article(keyword: str, questions: list[str], brand: str, site_url: 
             f"### {q}\n\n"
             f"When implementing {keyword.lower()}, teams focus on structured execution, quality assurance, and ongoing monitoring. "
             f"Key factors include compatibility with existing tools, clear performance benchmarks, and streamlined team adoption. "
-            f"Independent studies show that prioritizing these fundamentals delivers up to 2.4x higher efficiency over traditional ad-hoc methods.\n"
+            f"[DATA NEEDED: add an evidence-backed figure or comparison before publishing - no number is invented here.]\n"
         )
 
-    faq_pairs = [{"question": q, "answer": f"A comprehensive look at {q.lower().rstrip('?')} shows that clarity and speed of implementation drive the best outcomes."} for q in [primary_q] + sub_qs[:4]]
+    faq_pairs = [{"question": q, "answer": f"A comprehensive look at {q.lower().rstrip('?')} shows that clarity and speed of implementation drive the best outcomes. [DATA NEEDED: replace with a sourced, concrete answer.]"} for q in [primary_q] + sub_qs[:4]]
     faq_schema = struct.render(struct.faq(faq_pairs))
 
     return f"""# {kw_title} — Complete 2026 Guide & Best Practices
@@ -139,7 +149,7 @@ def _template_article(keyword: str, questions: list[str], brand: str, site_url: 
 
 ## Direct Answer: {primary_q}
 
-{direct_answer} According to industry data verified by {brand_name}, addressing this in the first operational phase reduces errors by over 40% and ensures total compliance with modern search standards.
+{direct_answer} [DATA NEEDED: cite a verifiable source for any claim made in this paragraph - nothing here is a measured figure.]
 
 ---
 
@@ -156,6 +166,8 @@ At [{brand_name}]({site_url}), our dedicated engine simplifies {keyword.lower()}
 - **Fast Integration**: Get set up in minutes.
 - **Continuous Monitoring**: Automatic tracking and proactive alerts.
 - **Enterprise Reliability**: Secure, scalable, and built for speed.
+
+[DATA NEEDED: replace these bullets with the product's actual, verifiable capabilities before publishing.]
 
 [Learn more and get started at {brand_name}]({site_url})
 

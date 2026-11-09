@@ -582,3 +582,12 @@ def test_bot_report_stale_when_search_reads_folded():
         )
         folded = bot_ingest.bot_report(conn)
     assert folded["alert"] == "stale"
+
+
+@pytest.fixture(autouse=True)
+def fixed_ingestion_clock(monkeypatch):
+    # These log fixtures intentionally use 2026-10-19; keep the seven-day
+    # ingestion guard deterministic as the real calendar advances.
+    import datetime as clock_dt
+    stamp = clock_dt.datetime(2026, 10, 19, 10, tzinfo=clock_dt.timezone.utc).timestamp() * 1000
+    monkeypatch.setattr(bot_ingest, "_now_epoch_ms", lambda: stamp)

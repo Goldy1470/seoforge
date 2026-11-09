@@ -24,7 +24,7 @@ import ipaddress
 import os
 import re
 import socket
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
@@ -33,6 +33,10 @@ FETCH_TIMEOUT = 10.0
 MAX_BYTES = 3 * 1024 * 1024
 MAX_REDIRECTS = 5
 
+RESPONSE_HEADERS = ("x-robots-tag", "content-language", "content-type", "link", "location",
+                    "content-security-policy", "content-security-policy-report-only", "cross-origin-resource-policy",
+                    "cross-origin-embedder-policy", "cross-origin-opener-policy", "access-control-allow-origin",
+                    "access-control-allow-methods", "access-control-allow-headers", "access-control-expose-headers", "vary")
 USER_AGENT = "Mozilla/5.0 (compatible; SEOForgeBot/1.0; +https://github.com/Goldy1470/seoforge)"
 
 WEB_PORTS = ("", "80", "443")
@@ -83,6 +87,9 @@ class FetchError(Exception):
         self.code = code
         self.status = status
         self.errno = errno
+        self.redirect_chain = []
+        self.final_url = None
+        self.initial_status = status
 
 
 @dataclass
@@ -93,6 +100,8 @@ class FetchResult:
     text: str
     content_type: str
     truncated: bool = False
+    redirect_chain: list[dict] = field(default_factory=list)
+    response_headers: dict = field(default_factory=dict)
 
 
 def _allow_private_fetch() -> bool:
@@ -210,6 +219,9 @@ async def fetch(
     max_bytes: int = MAX_BYTES,
     truncate: bool = False,
     max_redirects: int = MAX_REDIRECTS,
+    follow_redirects: bool = True,
+    allow_http_errors: bool = False,
+    user_agent: str = USER_AGENT,
     resolver=None,
     allow_ports=None,
     client: httpx.AsyncClient | None = None,
@@ -231,6 +243,7 @@ async def fetch(
                 return await _hops(
                     client, checked, accept, max_bytes, truncate, max_redirects, resolver, private_ok,
                     tuple(allow_ports) if allow_ports is not None else WEB_PORTS,
+                    follow_redirects, allow_http_errors, user_agent,
                 )
         except (asyncio.TimeoutError, TimeoutError):
             raise FetchError("timeout", "The page took too long to answer") from None
@@ -239,51 +252,53 @@ async def fetch(
             await client.aclose()
 
 
-async def _hops(client, url, accept, max_bytes, truncate, max_redirects, resolver, private_ok, ports) -> FetchResult:
+async def _hops(client, url, accept, max_bytes, truncate, max_redirects, resolver, private_ok, ports, follow_redirects=True, allow_http_errors=False, user_agent=USER_AGENT) -> FetchResult:
+    history = []
+    def annotate(error):
+        error.redirect_chain = list(history)
+        error.final_url = str(url)
+        error.initial_status = history[0]["status"] if history else error.status
+        return error
     for hops in range(max_redirects + 1):
-        host = url.host or ""
-        check_ip = host if _is_ip_literal(host) else ""
-        if not check_ip:
-            addresses = await _resolve(host, resolver)
-            if not addresses:
-                raise FetchError("unreachable", f"{host} did not resolve to any address")
-            if not private_ok and any(not is_public_address(a) for a in addresses):
-                raise FetchError("blocked", f"{host} does not resolve to a public address")
-            check_ip = addresses[0]
-        pinned = check_ip and check_ip != host
-        headers = {
-            "user-agent": USER_AGENT,
-            "accept": ", ".join(accept) if accept else "*/*",
-            "host": _host_header(url),
-        }
-        req_url = url.copy_with(host=check_ip) if pinned else url
-        ext = {"sni_hostname": host} if pinned and url.scheme == "https" else None
         try:
-            async with client.stream(
-                "GET", str(req_url), headers=headers, follow_redirects=False, extensions=ext or {}
-            ) as resp:
+            host = url.host or ""
+            check_ip = host if _is_ip_literal(host) else ""
+            if not check_ip:
+                addresses = await _resolve(host, resolver)
+                if not addresses:
+                    raise FetchError("unreachable", f"{host} did not resolve to any address")
+                if not private_ok and any(not is_public_address(a) for a in addresses):
+                    raise FetchError("blocked", f"{host} does not resolve to a public address")
+                check_ip = addresses[0]
+            pinned = check_ip and check_ip != host
+            headers = {"user-agent": user_agent, "accept": ", ".join(accept) if accept else "*/*", "host": _host_header(url)}
+            req_url = url.copy_with(host=check_ip) if pinned else url
+            ext = {"sni_hostname": host} if pinned and url.scheme == "https" else None
+            async with client.stream("GET", str(req_url), headers=headers, follow_redirects=False, extensions=ext or {}) as resp:
                 status = resp.status_code
-                if 300 <= status < 400 and resp.headers.get("location"):
+                if follow_redirects and 300 <= status < 400 and resp.headers.get("location"):
+                    destination = urljoin(str(url), resp.headers["location"])
+                    history.append({"url": str(url), "status": status, "location": destination,
+                                    "response_headers": {key: value for key, value in resp.headers.items() if key in RESPONSE_HEADERS}})
                     if hops >= max_redirects:
                         raise FetchError("too_many_redirects", "The page redirects too many times")
-                    url = check_url(urljoin(str(url), resp.headers["location"]), ports)
+                    url = check_url(destination, ports)
                     continue
-                return await _read_body(resp, str(url), status, accept, max_bytes, truncate)
-        except FetchError:
-            raise
-        except httpx.TimeoutException as e:
-            raise FetchError("timeout", f"The page took too long to answer ({e})") from e
-        except httpx.HTTPError as e:
-            raise FetchError(
-                "unreachable",
-                f"The page could not be reached ({e})",
-                errno=str(getattr(e, "_errno", "")) or None,
-            ) from e
-    raise FetchError("too_many_redirects", "The page redirects too many times")
+                result = await _read_body(resp, str(url), status, accept, max_bytes, truncate, allow_http_errors=allow_http_errors)
+                result.redirect_chain = list(history)
+                result.response_headers = {key: value for key, value in resp.headers.items() if key in RESPONSE_HEADERS}
+                return result
+        except FetchError as error:
+            raise annotate(error)
+        except httpx.TimeoutException as error:
+            raise annotate(FetchError("timeout", "The page took too long to answer")) from error
+        except httpx.HTTPError as error:
+            raise annotate(FetchError("unreachable", "The page could not be reached", errno=str(getattr(error, "_errno", "")) or None)) from error
+    raise annotate(FetchError("too_many_redirects", "The page redirects too many times"))
 
 
-async def _read_body(resp, final_url, status, accept, max_bytes, truncate) -> FetchResult:
-    if status < 200 or status >= 300:
+async def _read_body(resp, final_url, status, accept, max_bytes, truncate, *, allow_http_errors=False) -> FetchResult:
+    if not allow_http_errors and (status < 200 or status >= 300):
         raise FetchError("http_error", f"The page answered {status}", status=status)
     content_type = resp.headers.get("content-type", "")
     if accept is not None and not _accepts(content_type, accept):

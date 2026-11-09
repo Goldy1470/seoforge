@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
@@ -14,6 +15,76 @@ from .config import settings
 app = FastAPI(title="Rankra", version="1.0.0")
 
 BRAND_KIT_DIR = Path(__file__).resolve().parent.parent / "brand" / "kit"
+BRAND_DIR = BRAND_KIT_DIR.parent
+LOGOS_DIR = BRAND_DIR / "logos"
+WEB_DIR = Path(__file__).resolve().parent / "web"
+
+
+def _marketing_page(name: str, request: Request) -> HTMLResponse:
+    base = str(request.base_url).rstrip("/")
+    html = (WEB_DIR / name).read_text(encoding="utf-8").replace("{{BASE}}", base)
+    return HTMLResponse(html)
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def marketing_home(request: Request):
+    return _marketing_page("home.html", request)
+
+
+@app.get("/compare", response_class=HTMLResponse, include_in_schema=False)
+def marketing_compare(request: Request):
+    return _marketing_page("compare.html", request)
+
+
+@app.get("/pricing", response_class=HTMLResponse, include_in_schema=False)
+def marketing_pricing(request: Request):
+    return _marketing_page("pricing.html", request)
+
+
+@app.get("/site.css", include_in_schema=False)
+def marketing_css():
+    return FileResponse(WEB_DIR / "site.css", media_type="text/css")
+
+
+@app.get("/site.js", include_in_schema=False)
+def marketing_js():
+    return FileResponse(WEB_DIR / "site.js", media_type="text/javascript")
+
+
+@app.get("/llms.txt", include_in_schema=False)
+def marketing_llms():
+    return FileResponse(WEB_DIR / "llms.txt", media_type="text/plain; charset=utf-8")
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def marketing_robots(request: Request):
+    base = str(request.base_url).rstrip("/")
+    body = f"User-agent: *\nAllow: /\n\nSitemap: {base}/sitemap.xml\n"
+    return Response(body, media_type="text/plain; charset=utf-8")
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def marketing_sitemap(request: Request):
+    base = str(request.base_url).rstrip("/")
+    urls = ["/", "/compare", "/pricing", "/scan"]
+    body = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    body += [f"<url><loc>{base}{path}</loc></url>" for path in urls]
+    body.append("</urlset>")
+    return Response("\n".join(body), media_type="application/xml")
+
+
+@app.get("/brand/logos/{filename}", include_in_schema=False)
+def brand_logo(filename: str):
+    p = LOGOS_DIR / Path(filename).name
+    if p.suffix.lower() != ".svg" or not p.is_file():
+        return Response(status_code=404)
+    return FileResponse(p, media_type="image/svg+xml")
+
+
+@app.get("/brand/rankra-perfect-v2.png", include_in_schema=False)
+def brand_og_image():
+    p = BRAND_DIR / "rankra-perfect-v2.png"
+    return FileResponse(p, media_type="image/png") if p.is_file() else Response(status_code=404)
 
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon_ico():
@@ -840,7 +911,7 @@ table.dark-table td {
 """
 
 
-@app.get("/", response_class=HTMLResponse)
+@app.get("/console", response_class=HTMLResponse)
 def index():
     with db._conn() as conn:
         jobs = conn.execute("SELECT id,kind,status,started_at FROM jobs ORDER BY started_at DESC LIMIT 15").fetchall()
@@ -886,7 +957,7 @@ def index():
     opp_els = "".join(
         f"<tr><td><span style='font-weight:600;color:var(--dp-color-accent)'>{o['type']}</span></td><td><span style='color:var(--dp-color-ink-secondary)'>{o['target'][:75]}</span></td><td>{o['impact']}</td><td>{o['effort']}</td><td><span class='score-badge'>{o['score']}</span></td></tr>"
         for o in opps
-    ) or "<tr><td colspan=5 style='text-align:center;padding:24px;color:var(--dp-color-ink-secondary)'>No pending opportunities in queue — click Opps-refresh or run Autopilot</td></tr>"
+    ) or "<tr><td colspan=5 style='text-align:center;padding:24px;color:var(--dp-color-ink-secondary)'>No pending opportunities in queue — click Opps-refresh or Prepare Draft</td></tr>"
 
     sched_els = " · ".join(f"<span><b>{s['name']}</b> ({s['kind']}/{s['interval_hours']}h: <span style='color:var(--dp-color-on-field-secondary)'>{s['last_status'] or 'never'}</span>)</span>" for s in sched) or "no schedules registered"
 
@@ -911,17 +982,18 @@ def index():
     if auto_data and "diagnose" in auto_data:
         diag = auto_data["diagnose"]
         scores = diag.get("scores", {})
-        overall = diag.get("overall_score", 0)
+        overall = diag.get("overall_score")
+        overall = overall if overall is not None else "Incomplete"
         auto_passage = f"""
 <div class="dark-passage">
   <div class="dark-header">
     <div>
-      <div style="font-size:12px;font-weight:700;color:#5b8df7;letter-spacing:0.06em;text-transform:uppercase">4-Engine Autopilot Diagnostic</div>
+      <div style="font-size:12px;font-weight:700;color:#5b8df7;letter-spacing:0.06em;text-transform:uppercase">4-Engine Diagnostic</div>
       <h2 style="margin-top:4px">⚡ Overall Visibility Score: {overall}/100</h2>
       <p class="dark-sub">Diagnosed across traditional search, generative engines, and assistive shopping agents.</p>
     </div>
     <div style="display:flex;gap:10px;align-items:center">
-      <form method="post" action="/run/autopilot" style="display:inline"><button class="btn btn-primary">🚀 Re-Run Autopilot</button></form>
+      <form method="post" action="/run/autopilot" style="display:inline"><button class="btn btn-primary">🚀 Prepare Draft</button></form>
       <a href="/export/bundle" class="btn btn-success">📦 Download Fix ZIP</a>
     </div>
   </div>
@@ -929,19 +1001,19 @@ def index():
   <div class="score-cards-grid">
     <div class="score-card-item">
       <div class="score-title">SEO (Crawl & Speed)</div>
-      <div class="score-val">{scores.get('seo', {}).get('score', 'N/A')}<span style="font-size:14px;color:#8f9ba8">/100</span></div>
+      <div class="score-val">{scores.get('seo', {}).get('score') if scores.get('seo', {}).get('score') is not None else 'N/A'}<span style="font-size:14px;color:#8f9ba8">/100</span></div>
     </div>
     <div class="score-card-item">
       <div class="score-title">AEO (Questions & Answers)</div>
-      <div class="score-val">{scores.get('aeo', {}).get('score', 'N/A')}<span style="font-size:14px;color:#8f9ba8">/100</span></div>
+      <div class="score-val">{scores.get('aeo', {}).get('score') if scores.get('aeo', {}).get('score') is not None else 'N/A'}<span style="font-size:14px;color:#8f9ba8">/100</span></div>
     </div>
     <div class="score-card-item">
       <div class="score-title">GEO (ChatGPT & Citations)</div>
-      <div class="score-val">{scores.get('geo', {}).get('score', 'N/A')}<span style="font-size:14px;color:#8f9ba8">/100</span></div>
+      <div class="score-val">{scores.get('geo', {}).get('score') if scores.get('geo', {}).get('score') is not None else 'N/A'}<span style="font-size:14px;color:#8f9ba8">/100</span></div>
     </div>
     <div class="score-card-item">
       <div class="score-title">AAO (Buying Agents & Schema)</div>
-      <div class="score-val">{scores.get('aao', {}).get('score', 'N/A')}<span style="font-size:14px;color:#8f9ba8">/100</span></div>
+      <div class="score-val">{scores.get('aao', {}).get('score') if scores.get('aao', {}).get('score') is not None else 'N/A'}<span style="font-size:14px;color:#8f9ba8">/100</span></div>
     </div>
   </div>
 
@@ -971,7 +1043,7 @@ def index():
       <p class="dark-sub">One-click discovery, 4-engine diagnosis, fix bundle generation, directory submission, and search indexing.</p>
     </div>
     <div style="display:flex;gap:10px;align-items:center">
-      <form method="post" action="/run/autopilot" style="display:inline"><button class="btn btn-primary">🚀 Run Complete Autopilot</button></form>
+      <form method="post" action="/run/autopilot" style="display:inline"><button class="btn btn-primary">🚀 Prepare Draft</button></form>
       <a href="/export/bundle" class="btn btn-secondary" style="color:var(--dp-color-on-field);border-color:#353b47">📦 Generate Fix ZIP</a>
     </div>
   </div>
@@ -1004,7 +1076,7 @@ def index():
 <body>
   <header class="site-header">
     <div class="container nav-wrap">
-      <a href="/" class="brand">
+      <a href="/console" class="brand">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="32" height="32" aria-hidden="true" style="flex-shrink:0">
           <path fill-rule="evenodd" fill="currentColor" d="M 48 40 L 140 40 C 178 40 208 70 208 104 C 208 134 184 160 152 166 L 202 216 L 164 216 L 116 168 L 84 168 L 84 216 L 48 216 Z M 84 72 L 138 72 C 156 72 170 86 170 104 C 170 122 156 136 138 136 L 84 136 Z"/>
           <polygon points="130,168 146,168 194,216 178,216" fill="#074ce0"/>
@@ -1015,6 +1087,8 @@ def index():
         <span class="badge-pill">v1.0</span>
       </a>
       <div class="nav-links">
+        <a href="/" class="nav-link">Website</a>
+        <a href="/console/agent" class="nav-link">Agent</a>
         <a href="/scan" class="nav-link">Free Scanner</a>
         <a href="/leads" class="nav-link">Leads</a>
         <a href="/export/bundle" class="btn btn-primary" style="font-size:13px;padding:6px 14px">Get Fix Bundle</a>
@@ -1033,7 +1107,7 @@ def index():
         </p>
         <div class="hero-actions">
           <form method="post" action="/run/autopilot" style="display:inline">
-            <button class="btn btn-primary">⚡ Run Complete Autopilot</button>
+            <button class="btn btn-primary">⚡ Prepare Draft</button>
           </form>
           <a href="/export/bundle" class="btn btn-secondary">📦 Download Fix ZIP</a>
           <a href="/scan" class="btn btn-secondary">🔍 Free Public Scanner</a>
@@ -1313,7 +1387,7 @@ def index():
                 <span style="color:#10b981; font-weight:800;">✓</span> <b>Automated Code PR Generation</b> (replaces Claude €20)
               </li>
               <li style="display:flex; align-items:center; gap:8px;">
-                <span style="color:#10b981; font-weight:800;">✓</span> <b>Autonomous 6-Phase Autopilot</b> (replaces Consultant €1,000)
+                <span style="color:#10b981; font-weight:800;">✓</span> <b>Autonomous 6-Phase Draft Engine</b> (replaces Consultant €1,000)
               </li>
               <li style="display:flex; align-items:center; gap:8px;">
                 <span style="color:#10b981; font-weight:800;">✓</span> <b>Direct Integration with 5 AI Models</b> (ChatGPT, Perplexity, Claude, Gemini, Buying Agents)
@@ -1825,7 +1899,7 @@ def run_scan(url: str = Form(...), email: str = Form(...)):
     target = url if url.startswith(("http://", "https://")) else f"https://{url}"
     diag = autopilot.diagnose(target)
     scores = diag.get("scores", {})
-    overall = diag.get("overall_score", 42)
+    overall = diag.get("overall_score")
     issues = diag.get("critical_issues", [])
 
     # Save lead
@@ -1834,6 +1908,8 @@ def run_scan(url: str = Form(...), email: str = Form(...)):
             "INSERT INTO leads(email, site_url, score, details, created_at) VALUES (?,?,?,?,?)",
             (email, target, overall, json.dumps(diag), db.now()),
         )
+
+    overall = overall if overall is not None else "Incomplete"
 
     issue_items = "".join(f"<li style='margin-bottom:8px'>⚠️ {iss}</li>" for iss in issues) or "<li>No critical violations detected.</li>"
 
@@ -1871,19 +1947,19 @@ def run_scan(url: str = Form(...), email: str = Form(...)):
 
       <div style="display:grid;grid-template-columns:repeat(2, 1fr);gap:12px;margin:28px 0 10px 0;text-align:left">
         <div style="background:var(--dp-color-ground-muted);border:1px solid var(--dp-color-rule);padding:14px;border-radius:8px">
-          <b style="color:var(--dp-color-ink);display:block;margin-bottom:2px">SEO: {scores.get('seo', {}).get('score', 0)}/100</b>
+          <b style="color:var(--dp-color-ink);display:block;margin-bottom:2px">SEO: {scores.get('seo', {}).get('score') if scores.get('seo', {}).get('score') is not None else 'N/A'}/100</b>
           <span style="font-size:13px;color:var(--dp-color-ink-secondary)">Search Engine Optimization</span>
         </div>
         <div style="background:var(--dp-color-ground-muted);border:1px solid var(--dp-color-rule);padding:14px;border-radius:8px">
-          <b style="color:var(--dp-color-ink);display:block;margin-bottom:2px">AEO: {scores.get('aeo', {}).get('score', 0)}/100</b>
+          <b style="color:var(--dp-color-ink);display:block;margin-bottom:2px">AEO: {scores.get('aeo', {}).get('score') if scores.get('aeo', {}).get('score') is not None else 'N/A'}/100</b>
           <span style="font-size:13px;color:var(--dp-color-ink-secondary)">Answer Engine (PAA Intent)</span>
         </div>
         <div style="background:var(--dp-color-ground-muted);border:1px solid var(--dp-color-rule);padding:14px;border-radius:8px">
-          <b style="color:var(--dp-color-ink);display:block;margin-bottom:2px">GEO: {scores.get('geo', {}).get('score', 0)}/100</b>
+          <b style="color:var(--dp-color-ink);display:block;margin-bottom:2px">GEO: {scores.get('geo', {}).get('score') if scores.get('geo', {}).get('score') is not None else 'N/A'}/100</b>
           <span style="font-size:13px;color:var(--dp-color-ink-secondary)">Generative Citations</span>
         </div>
         <div style="background:var(--dp-color-ground-muted);border:1px solid var(--dp-color-rule);padding:14px;border-radius:8px">
-          <b style="color:var(--dp-color-ink);display:block;margin-bottom:2px">AAO: {scores.get('aao', {}).get('score', 0)}/100</b>
+          <b style="color:var(--dp-color-ink);display:block;margin-bottom:2px">AAO: {scores.get('aao', {}).get('score') if scores.get('aao', {}).get('score') is not None else 'N/A'}/100</b>
           <span style="font-size:13px;color:var(--dp-color-ink-secondary)">Assistive Shopping Agents</span>
         </div>
       </div>
@@ -1906,6 +1982,983 @@ def list_leads():
     with db._conn() as conn:
         rows = conn.execute("SELECT * FROM leads ORDER BY id DESC LIMIT 50").fetchall()
     return JSONResponse([dict(r) for r in rows])
+
+
+@app.post("/webhook/deploy", include_in_schema=False)
+async def deploy_webhook(request: Request):
+    """
+    Receives a deploy notification (Vercel, Netlify, GitHub Actions, etc.)
+    Validates optional RANKRA_WEBHOOK_SECRET if set.
+    Triggers an agent run + recrawl in the background.
+    Returns 200 immediately (the work runs async).
+    """
+    import asyncio
+    import threading
+
+    secret = os.getenv("RANKRA_WEBHOOK_SECRET", "")
+    if secret:
+        incoming = request.headers.get("X-Rankra-Secret", "")
+        if incoming != secret:
+            return Response(status_code=401)
+
+    from . import agent, crawler
+
+    def _bg():
+        try:
+            asyncio.run(crawler.crawl_site(settings.site_url))
+        except Exception as exc:
+            print(f"[webhook] recrawl skipped: {type(exc).__name__}: {str(exc)[:200]}", flush=True)
+        try:
+            agent.run(trigger="deploy_hook")
+        except Exception as exc:
+            print(f"[webhook] agent run failed: {type(exc).__name__}: {str(exc)[:200]}", flush=True)
+
+    threading.Thread(target=_bg, daemon=True).start()
+    return {"status": "queued"}
+
+
+_STATUS_ICON = {"pending": "🟡", "approved": "🟢", "skipped": "⚪", "shipped": "✅", "failed": "❌", "running": "⏳", "done": "✅", "no_work": "😴"}
+
+
+# ------------------------------------------------------------ deploy webhook + agent
+
+@app.get("/console/agent", response_class=HTMLResponse)
+def agent_console():
+    from . import agent as agent_mod
+    from .config import settings as _settings
+
+    pending = agent_mod.pending_fixes()
+    runs = agent_mod.run_history(10)
+    connectors = _connector_status()
+
+    pending_els = "".join(_pending_fix_card(f) for f in pending) or (
+        "<p style='color:var(--dp-color-ink-secondary);padding:16px 0'>No fixes awaiting review."
+        " Run <b>Run Agent Now</b> to stage drafts from the work queue.</p>"
+    )
+    runs_els = "".join(_run_row(r) for r in runs) or (
+        "<tr><td colspan=6 style='color:var(--dp-color-ink-secondary)'>No agent runs yet</td></tr>"
+    )
+    strip_els = "".join(
+        f"<span style='font-weight:600'>{icon} {name}: {status}</span>"
+        for icon, name, status in connectors
+    )
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Approval Queue — Rankra Agent</title>
+  {DESIGN_SYSTEM_HEAD}
+  <style>
+    .qa-card {{ border: var(--dp-border-hairline) solid var(--dp-color-rule); border-radius: var(--dp-radius-panel);
+                background: var(--dp-color-panel); padding: 18px; margin-bottom: 16px; }}
+    .diff-box {{ border-radius: 8px; padding: 12px; font-size: 13px; white-space: pre-wrap; word-break: break-word;
+                 font-family: var(--dp-font-mono); margin: 8px 0; }}
+    .diff-before {{ background: #fff4f4; border: 1px solid #fed7d7; color: #9b1c1c; }}
+    .diff-after {{ background: #f0fdf6; border: 1px solid #bbf7d0; color: #065f46; }}
+    .qa-meta {{ color: var(--dp-color-ink-secondary); font-size: 13px; margin: 6px 0; }}
+    .strip {{ display: flex; flex-wrap: wrap; gap: 18px; font-size: 13px; padding: 12px 0; }}
+    .btn-sm {{ font-size: 12px; padding: 6px 12px; }}
+    textarea.edit-box {{ width: 100%; min-height: 80px; font-family: var(--dp-font-mono); font-size: 12px;
+                         border: 1px solid var(--dp-color-rule); border-radius: 8px; padding: 10px;
+                         display: none; margin-top: 8px; }}
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a href="/console" class="brand"><span>Rankra</span><span class="accent-dot"></span><span class="badge-pill">Agent</span></a>
+      <div class="nav-links">
+        <a href="/console" class="nav-link">Console</a>
+        <a href="/onboarding" class="nav-link">Setup</a>
+        <a href="/export/bundle" class="btn btn-secondary" style="font-size:13px;padding:6px 14px">Fix Bundle</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="padding-top:36px;padding-bottom:64px">
+    <section class="white-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+        <div>
+          <h1 style="font-size:28px">Agent Approval Queue</h1>
+          <p style="color:var(--dp-color-ink-secondary);font-size:14px">
+            The agent drafts fixes; nothing ships until a human approves here. {_settings.site_url}
+          </p>
+        </div>
+        <form method="post" action="/console/agent/run"><button class="btn btn-primary">🤖 Run Agent Now</button></form>
+      </div>
+      <div class="strip">{strip_els}</div>
+    </section>
+
+    <section style="margin-top:20px">
+      <h2 style="font-size:20px;margin-bottom:12px">Pending fixes</h2>
+      {pending_els}
+    </section>
+
+    <section style="margin-top:28px">
+      <h2 style="font-size:20px;margin-bottom:12px">Run history</h2>
+      <table class="dp-table">
+        <thead><tr><th>ID</th><th>Trigger</th><th>Status</th><th>Started</th><th>Found</th><th>Staged</th></tr></thead>
+        <tbody>{runs_els}</tbody>
+      </table>
+    </section>
+  </main>
+
+<script>
+function toggleEdit(id) {{
+  var box = document.getElementById('edit-' + id);
+  box.style.display = box.style.display === 'none' ? 'block' : 'none';
+  var acts = document.getElementById('acts-' + id);
+  if (acts) acts.style.display = acts.style.display === 'none' ? 'block' : 'none';
+}}
+</script>
+</body>
+</html>"""
+
+
+def _connector_status() -> list[tuple[str, str, str]]:
+    import os
+
+    out = []
+    out.append(
+        ("GitHub", "✅ Connected", f"repo {os.getenv('GITHUB_REPO')}")
+        if os.getenv("GITHUB_TOKEN") and os.getenv("GITHUB_REPO")
+        else ("GitHub", "⚠️ Set GITHUB_TOKEN + GITHUB_REPO", "PR connector")
+    )
+    out.append(
+        ("WordPress", "✅ Connected", os.getenv("WP_API_URL"))
+        if os.getenv("WP_API_URL") and os.getenv("WP_USERNAME") and os.getenv("WP_APP_PASSWORD")
+        else ("WordPress", "⚠️ Set WP_API_URL + WP_USERNAME + WP_APP_PASSWORD", "page patch connector")
+    )
+    out.append(("ZIP fallback", "✅ Always available", "exports/agent_fixes"))
+    return out
+
+
+def _pending_fix_card(f: dict) -> str:
+    import html as _html
+
+    target = _html.escape(str(f.get("target_url") or ""))
+    desc = _html.escape(str(f.get("fix_description") or ""))
+    before = _html.escape(json.dumps(f.get("diff_before") or {}, ensure_ascii=False)[:900])
+    after = _html.escape(json.dumps(f.get("diff_after") or {}, ensure_ascii=False)[:900])
+    evidence = " · ".join(
+        f"{k}={str(v)[:80]}" for k, v in list((f.get("evidence") or {}).items())[:6]
+    )
+    return f"""<div class="qa-card" id="fix-{f['id']}">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">
+    <div><span class="badge-pill" style="background:#eef2ff;color:var(--dp-color-accent)">{_html.escape(str(f.get('opp_type') or ''))}</span>
+      <b style="margin-left:8px">#{f['id']}</b> · impact {f.get('impact')}</div>
+    <span style="color:var(--dp-color-ink-secondary);font-size:13px">connector: {f.get('connector') or 'zip'}</span>
+  </div>
+  <p class="qa-meta"><b>What changes:</b> {desc}</p>
+  <p class="qa-meta"><b>Target:</b> {target}</p>
+  {f"<p class='qa-meta'><b>Evidence:</b> {_html.escape(evidence)}</p>" if evidence else ""}
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div><b style="font-size:12px;color:#9b1c1c">BEFORE</b><div class="diff-box diff-before">{before}</div></div>
+    <div><b style="font-size:12px;color:#065f46">AFTER</b><div class="diff-box diff-after">{after}</div></div>
+  </div>
+  <form method="post" action="/console/agent/edit/{f['id']}" style="margin-top:10px">
+    <button type="button" class="btn btn-secondary btn-sm" onclick="toggleEdit({f['id']})">✏️ Edit</button>
+    <textarea class="edit-box" id="edit-{f['id']}" name="diff_after">{_html.escape(json.dumps(f.get('diff_after') or {}))}</textarea>
+    <div class="edit-actions" id="acts-{f['id']}" style="display:none;margin-top:8px">
+      <button type="submit" class="btn btn-primary btn-sm">💾 Save edit</button>
+    </div>
+  </form>
+  <div style="display:flex;gap:8px;margin-top:12px">
+    <form method="post" action="/console/agent/approve/{f['id']}" style="display:inline">
+      <button class="btn btn-success btn-sm">✅ Approve &amp; Ship</button>
+    </form>
+    <form method="post" action="/console/agent/skip/{f['id']}" style="display:inline">
+      <button class="btn btn-secondary btn-sm">❌ Skip</button>
+    </form>
+  </div>
+</div>"""
+
+
+def _run_row(r: dict) -> str:
+    import html as _html
+
+    icon = _STATUS_ICON.get(r.get("status") or "", "")
+    return (
+        f"<tr><td>#{r['id']}</td><td>{_html.escape(str(r.get('trigger') or ''))}"
+        f"{_html.escape(' — ' + r['trigger_detail']) if r.get('trigger_detail') else ''}</td>"
+        f"<td>{icon} {r.get('status')}</td><td>{r.get('started_at')}</td>"
+        f"<td>{r.get('opportunities_found') if r.get('opportunities_found') is not None else '-'}</td>"
+        f"<td>{r.get('fixes_staged') if r.get('fixes_staged') is not None else '-'}</td></tr>"
+    )
+
+
+@app.get("/console/agent/queue")
+def agent_queue_json():
+    from . import agent
+
+    return JSONResponse(_clip(agent.pending_fixes()))
+
+
+@app.post("/console/agent/run")
+def agent_run_now():
+    from . import agent
+
+    try:
+        result = agent.run(trigger="manual")
+        return JSONResponse({"ok": True, "result": _clip(result)})
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, 500)
+
+
+@app.post("/console/agent/approve/{fix_id}")
+def agent_approve(fix_id: int):
+    from . import agent
+
+    return JSONResponse(_clip(agent.approve_fix(fix_id)))
+
+
+@app.post("/console/agent/skip/{fix_id}")
+def agent_skip(fix_id: int):
+    from . import agent
+
+    return JSONResponse({"ok": True, "result": agent.skip_fix(fix_id, reason="skipped from console")})
+
+
+@app.post("/console/agent/edit/{fix_id}")
+def agent_edit(fix_id: int, diff_after: str = Form("")):
+    from . import agent
+
+    try:
+        import json as _j
+
+        parsed = _j.loads(diff_after)
+        if not isinstance(parsed, dict):
+            return JSONResponse({"error": "diff_after must be a JSON object"}, 400)
+    except (TypeError, ValueError):
+        return JSONResponse({"error": "diff_after must be valid JSON"}, 400)
+
+    with db._conn() as conn:
+        row = conn.execute("SELECT status FROM approval_queue WHERE id=?", (fix_id,)).fetchone()
+        if row is None:
+            return JSONResponse({"error": "not found"}, 404)
+        if row["status"] != "pending":
+            return JSONResponse({"error": f"fix is {row['status']}"}, 400)
+        conn.execute("UPDATE approval_queue SET diff_after=? WHERE id=?", (json.dumps(parsed), fix_id))
+    return JSONResponse({"ok": True, "edited": fix_id})
+
+
+@app.get("/console/agent/runs")
+def agent_runs_json():
+    from . import agent
+
+    return JSONResponse(agent.run_history(25))
+
+
+# ------------------------------------------------------------ billing (dodo payments)
+
+
+DODO_PLANS = {"monitor", "agent"}
+
+
+def _dodo_base() -> str:
+    """REST base URL. Test-mode keys only work against the test host."""
+    override = os.getenv("DODO_PAYMENTS_BASE_URL", "").strip()
+    if override:
+        return str(override).rstrip("/")
+    if os.getenv("DODO_PAYMENTS_MODE", "live").strip().lower() == "test":
+        return "https://test.dodopayments.com"
+    return "https://api.dodopayments.com"
+
+
+def _dodo_json(method: str, path: str, body: dict | None = None) -> dict:
+    """One Dodo Payments REST call, JSON, via httpx. dict or {'error': ...}."""
+    import httpx
+
+    key = settings.dodo_api_key
+    try:
+        if method == "GET":
+            r = httpx.get(
+                f"{_dodo_base()}{path}", headers={"Authorization": f"Bearer {key}"}, timeout=30
+            )
+        elif method == "POST":
+            r = httpx.post(
+                f"{_dodo_base()}{path}",
+                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                json=body or {},
+                timeout=30,
+            )
+        else:
+            return {"error": f"unsupported method {method}"}
+    except Exception as exc:
+        return {"error": f"http_error: {exc}"}
+    try:
+        parsed = r.json()
+    except ValueError:
+        parsed = {"raw": r.text[:400]}
+    if r.status_code >= 300:
+        message = parsed.get("message", "") if isinstance(parsed, dict) else ""
+        return {"error": f"dodo_{r.status_code}: {message or str(parsed)[:200]}", "status": r.status_code}
+    return parsed
+
+
+def _product_id_for(plan: str) -> str:
+    if plan == "agent":
+        return settings.dodo_agent_product_id
+    return settings.dodo_monitor_product_id
+
+
+# -- checkout intents: what we are selling before the hosted session exists --
+
+
+def _intent_insert(plan: str, email: str) -> str:
+    """Stamp the session ref (our own token, sent back in the return_url),
+    so an untrusted browser redirect can never activate a plan by itself."""
+    import uuid
+
+    from . import db
+
+    ref = uuid.uuid4().hex[:16]
+    with db._conn() as conn:
+        conn.execute(
+            "INSERT INTO checkout_intents(checkout_ref, plan, email, status, created_at)"
+            " VALUES (?,?,?,'created',?)",
+            (ref, plan, str(email or ""), db.now()),
+        )
+    return ref
+
+
+def _intent_attach_session(ref: str, session_id: str) -> None:
+    from . import db
+
+    with db._conn() as conn:
+        conn.execute(
+            "UPDATE checkout_intents SET session_id = ? WHERE checkout_ref = ?",
+            (str(session_id or ""), str(ref or "")),
+        )
+
+
+def _intent_by_ref(ref: str) -> dict | None:
+    from . import db
+
+    with db._conn() as conn:
+        row = conn.execute(
+            "SELECT checkout_ref, session_id, plan, email, subscription_id, status"
+            " FROM checkout_intents WHERE checkout_ref = ?",
+            (str(ref or ""),),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def _intent_by_subscription_or_email(subscription_id: str = "", email: str = "") -> dict | None:
+    """Resolve the plan for a webhook that carries no metadata."""
+    from . import db
+
+    with db._conn() as conn:
+        if subscription_id:
+            row = conn.execute(
+                "SELECT plan FROM checkout_intents WHERE subscription_id = ? ORDER BY id DESC LIMIT 1",
+                (str(subscription_id),),
+            ).fetchone()
+            if row:
+                return dict(row)
+        if email:
+            row = conn.execute(
+                "SELECT plan FROM checkout_intents WHERE lower(coalesce(email, '')) = ?"
+                " ORDER BY id DESC LIMIT 1",
+                (str(email).strip().lower(),),
+            ).fetchone()
+            if row:
+                return dict(row)
+    return None
+
+
+# -- tenants keyed on Dodo ids (mirrors the once-shown-secret discipline) --
+
+
+def _tenant_for_dodo(subscription_id: str = "", email: str = "") -> dict | None:
+    """Find the tenant a Dodo subscription (or its email) was stamped onto."""
+    from . import tenants
+
+    want_sub = str(subscription_id or "")
+    want_email = str(email or "").strip().lower()
+    if want_sub:
+        for tenant in tenants.list_tenants():
+            if f"dodo_subscription_id={want_sub}" in str(tenant.get("notes") or ""):
+                return tenant
+    if want_email:
+        for tenant in tenants.list_tenants():
+            if str(tenant.get("name") or "").strip().lower() == want_email:
+                return tenant
+    return None
+
+
+def _update_notes(tenant: dict, **tokens: str) -> None:
+    """Merge Dodo id tokens into the tenant notes (k=v, space separated)."""
+    from .store import directory
+
+    plain, existing = [], {}
+    for part in str(tenant.get("notes") or "").split():
+        key, _, value = part.partition("=")
+        if "=" in part and key.startswith("dodo_"):
+            existing[key] = value
+        else:
+            plain.append(part)
+    existing.update({k: str(v) for k, v in tokens.items() if v})
+    merged = " ".join([p for p in plain if p] + [f"{k}={v}" for k, v in existing.items()])
+    directory().execute("UPDATE tenants SET notes = ? WHERE id = ?", (merged.strip(), tenant["id"]))
+
+
+def _dodo_activate(plan: str, email: str, subscription_id: str = "", customer_id: str = "") -> dict:
+    """subscription.active / payment.succeeded / subscription.renewed:
+    activate the tenant once, idempotently, keyed on the Dodo subscription."""
+    from . import db, tenants
+
+    plan = str(plan or "").lower()
+    email = str(email or "").strip()
+    sub_id = str(subscription_id or "")
+    if plan and plan not in DODO_PLANS:
+        return {"activated": None, "reason": f"unknown_plan {plan}"}
+    if not plan and not email and not sub_id:
+        return {"activated": None, "reason": "no_plan_no_email"}
+    tenant = _tenant_for_dodo(sub_id, email)
+    if tenant is None:
+        if not plan:
+            return {"activated": None, "reason": "plan_unknown"}
+        notes = " ".join(f"{k}={v}" for k, v in
+                         (("dodo_subscription_id", sub_id), ("dodo_email", email)) if v)
+        tenant = tenants.create_tenant(
+            name=email or customer_id or "dodo-tenant", plan=plan, status="active", notes=notes
+        )
+    else:
+        if plan and tenant.get("plan") != plan:
+            tenants.set_plan(tenant["id"], plan)
+        tenants.set_status(tenant["id"], "active")
+        _update_notes(tenant, dodo_subscription_id=sub_id, dodo_customer_id=customer_id, dodo_email=email)
+    if plan and email:
+        # link the checkout intent this payment came from (if any)
+        with db._conn() as conn:
+            conn.execute(
+                "UPDATE checkout_intents SET subscription_id = COALESCE(subscription_id, ?),"
+                " status = 'activated'"
+                " WHERE status = 'created' AND lower(coalesce(email, '')) = ? AND plan = ?",
+                (sub_id or None, email.lower(), plan),
+            )
+    return {"activated": tenant["id"], "plan": plan or tenant.get("plan"), "status": "active"}
+
+
+def _dodo_event_email(data: dict) -> str:
+    customer = data.get("customer")
+    if isinstance(customer, dict) and customer.get("email"):
+        return str(customer["email"])
+    return str(data.get("email") or "")
+
+
+def _base_url(request: Request) -> str:
+    return str(request.base_url).rstrip("/")
+
+
+@app.get("/checkout/start", response_class=HTMLResponse, include_in_schema=False)
+def checkout_start(request: Request, plan: str = "agent"):
+    import html as _html
+
+    if plan not in DODO_PLANS:
+        return HTMLResponse("<h1>Unknown plan</h1><p><a href='/pricing'>Back to pricing</a></p>", status_code=400)
+    label = "Agent — $99/mo" if plan == "agent" else "Monitor — €39/mo"
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Checkout — Rankra {label}</title>{DESIGN_SYSTEM_HEAD}</head>
+<body><main class="container" style="max-width:560px;padding-top:56px">
+  <div class="card" style="padding:32px">
+    <p class="hero-eyebrow">Subscribe</p>
+    <h1 style="font-size:26px;margin-bottom:8px">Rankra {_html.escape(label)}</h1>
+    <p style="color:var(--dp-color-ink-secondary);margin-bottom:20px">One site per plan. Cancel any time.</p>
+    <form method="post" action="/checkout">
+      <input type="hidden" name="plan" value="{_html.escape(plan)}">
+      <label for="email" style="display:block;font-size:14px;font-weight:600;margin-bottom:8px">Work email</label>
+      <input type="email" id="email" name="email" required style="width:100%;padding:12px 14px;border:1px solid var(--dp-color-rule);border-radius:8px;margin-bottom:20px">
+      <button class="btn btn-primary" style="width:100%;padding:14px">Continue to checkout →</button>
+    </form>
+  </div>
+</main></body></html>"""
+
+
+@app.post("/checkout")
+def checkout(request: Request, plan: str = Form(...), email: str = Form(...)):
+    """Create a Dodo hosted checkout session and redirect to it.
+
+    The intent is stamped BEFORE the redirect (with our own ref in the
+    return_url), so the success page can verify the session against the
+    API instead of trusting the browser redirect."""
+    if plan not in DODO_PLANS:
+        return JSONResponse({"error": "unknown_plan"}, 400)
+    if not settings.dodo_api_key:
+        return JSONResponse(
+            {
+                "error": "dodo_not_configured",
+                "message": "Set DODO_PAYMENTS_API_KEY (and DODO_MONITOR_PRODUCT_ID / DODO_AGENT_PRODUCT_ID) in .env to enable checkout.",
+            },
+            503,
+        )
+    product_id = _product_id_for(plan)
+    if not product_id:
+        return JSONResponse(
+            {"error": "product_id_missing", "message": f"Set the DODO_{plan.upper()}_PRODUCT_ID product id in .env."}, 503
+        )
+    base = _base_url(request)
+    ref = _intent_insert(plan, email)
+    session = _dodo_json(
+        "POST",
+        "/checkouts",
+        {
+            "product_cart": [{"product_id": product_id, "quantity": 1}],
+            "customer": {"email": email},
+            "return_url": f"{base}/checkout/success?intent={ref}",
+            "cancel_url": f"{base}/checkout/cancel?plan={plan}",
+            "metadata": {"plan": plan, "ref": ref},
+        },
+    )
+    if session.get("error"):
+        return JSONResponse({"ok": False, "error": session["error"]}, 502)
+    url = session.get("checkout_url")
+    if not url:
+        return JSONResponse({"ok": False, "error": "checkout_url_missing"}, 502)
+    _intent_attach_session(ref, session.get("session_id", ""))
+    from fastapi.responses import RedirectResponse
+
+    return RedirectResponse(url, status_code=303)
+
+
+@app.get("/checkout/success", include_in_schema=False)
+def checkout_success(
+    request: Request,
+    intent: str = "",
+    payment_id: str = "",
+    subscription_id: str = "",
+    status: str = "",
+):
+    """The return_url target. The browser redirect alone is never trusted:
+    the checkout session is verified against the Dodo API (or the webhook
+    arrives) before a plan is activated."""
+    import html as _html
+
+    found = _intent_by_ref(intent)
+    plan_label = "?"
+    state = "pending"
+    detail = "Wait a few seconds — the payment keeps processing; the Dodo webhook activates the plan the moment it clears."
+    if found is not None:
+        plan_label = found["plan"]
+        if found["status"] == "activated":
+            state = "activated"
+        elif found.get("session_id") and settings.dodo_api_key:
+            session = _dodo_json("GET", f"/checkouts/{found['session_id']}")
+            if session.get("error"):
+                detail = f"Could not verify the session (<code>{_html.escape(str(session['error']))}</code>) — the webhook still activates the plan."
+            elif str(session.get("payment_status") or "") == "succeeded":
+                _dodo_activate(
+                    plan=found["plan"],
+                    email=found.get("email") or "",
+                    subscription_id=subscription_id or found.get("subscription_id") or "",
+                )
+                from . import db
+
+                with db._conn() as conn:
+                    conn.execute(
+                        "UPDATE checkout_intents SET status = 'activated', subscription_id = COALESCE(subscription_id, ?)"
+                        " WHERE checkout_ref = ?",
+                        (subscription_id or None, intent),
+                    )
+                state = "activated"
+            else:
+                detail = f"Payment shows <b>{_html.escape(str(session.get('payment_status') or 'processing'))}</b> — activation lands via the webhook the moment it clears."
+        else:
+            detail = "The live session cannot be verified from here (no API key) — activation is confirmed by the signed Dodo webhook."
+        if found.get("subscription_id") and not subscription_id:
+            subscription_id = found["subscription_id"]
+    if state == "activated":
+        body = f"""
+    <div class="card" style="padding:36px;text-align:center">
+      <h1 style="font-size:28px">You're in 🎉</h1>
+      <p style="color:var(--dp-color-ink-secondary);margin:12px 0">
+        Plan <b>{_html.escape(plan_label)}</b>
+        {('· subscription ' + _html.escape(subscription_id)) if subscription_id else ''}
+      </p>
+      <p style="font-size:14px;color:var(--dp-color-ink-secondary);margin-bottom:20px">Next: connect GSC and your site platform, then run the agent for your first draft.</p>
+      <a class="btn btn-primary" href="/onboarding">Run setup</a>
+      <a class="btn btn-secondary" href="/console/agent" style="margin-left:8px">Open approval queue</a>
+    </div>"""
+    else:
+        if found is None:
+            detail = (
+                "Payment received — activation is confirmed by the Dodo webhook, which lands within "
+                "seconds of the payment clearing."
+            )
+        body = f"""
+    <div class="card" style="padding:36px;text-align:center">
+      <h1 style="font-size:28px">Almost there ⏳</h1>
+      <p style="color:var(--dp-color-ink-secondary);margin:12px 0">Plan <b>{_html.escape(plan_label)}</b></p>
+      <p style="color:var(--dp-color-ink-secondary)">{detail}</p>
+      <p style="font-size:14px;color:var(--dp-color-ink-secondary);margin-top:20px">Refresh this page to re-check.</p>
+      <a class="btn btn-secondary" href="/pricing" style="margin-top:8px">Back to pricing</a>
+    </div>"""
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Checkout — Rankra</title>{DESIGN_SYSTEM_HEAD}</head>
+<body><main class="container" style="max-width:640px;padding-top:56px">{body}</main></body></html>"""
+
+
+@app.get("/checkout/cancel", include_in_schema=False)
+def checkout_cancel():
+    return """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Checkout cancelled</title></head>
+<body style="font-family:sans-serif;text-align:center;padding-top:80px">
+<h1>Checkout cancelled</h1><p>No charge was made.</p><a href="/pricing">Back to pricing</a>
+</body></html>"""
+
+
+@app.post("/webhook/dodo", include_in_schema=False)
+async def dodo_webhook(request: Request):
+    """Dodo Payments webhooks follow the Standard Webhooks spec: an HMAC
+    over `{webhook_id}.{timestamp}.{body}` signed with the endpoint secret
+    (DODO_PAYMENTS_WEBHOOK_KEY; delivery retries run up to 8 times, so a
+    webhook id activates a plan at most once even across restarts)."""
+    import base64
+    import hashlib
+    import hmac as hmac_mod
+    import json as jsonlib
+    import sqlite3 as sqlite3_mod
+    import time
+
+    from . import db, notify, tenants
+
+    payload = await request.body()
+    webhook_id = request.headers.get("webhook-id", "")
+    secret = settings.dodo_webhook_key
+    if secret:
+        ts = request.headers.get("webhook-timestamp", "")
+        sig_header = request.headers.get("webhook-signature", "")
+        if not webhook_id or not ts or not sig_header:
+            return JSONResponse({"error": "signature_missing"}, 400)
+        try:
+            skew = abs(time.time() - int(ts))
+        except ValueError:
+            return JSONResponse({"error": "signature_missing"}, 400)
+        if skew > 300:
+            return JSONResponse({"error": "timestamp_too_old"}, 400)
+        raw_key = secret[len("whsec_"):] if secret.startswith("whsec_") else secret
+        key = base64.b64decode(raw_key)
+        signed = f"{webhook_id}.{ts}.".encode("utf-8") + payload
+        expected = base64.b64encode(hmac_mod.new(key, signed, hashlib.sha256).digest()).decode("utf-8")
+        given = [part[len("v1,"):] for part in sig_header.split() if part.startswith("v1,")]
+        if not any(hmac_mod.compare_digest(part, expected) for part in given):
+            return JSONResponse({"error": "signature_mismatch"}, 400)
+
+    try:
+        event = jsonlib.loads(payload)
+    except ValueError:
+        return JSONResponse({"error": "invalid_payload"}, 400)
+    if not isinstance(event, dict):
+        return JSONResponse({"error": "invalid_payload"}, 400)
+    kind = str(event.get("type") or "")
+    data = event.get("data") if isinstance(event.get("data"), dict) else {}
+    email = _dodo_event_email(data)
+    sub_id = str(data.get("subscription_id") or "")
+    customer_field = data.get("customer")
+    customer_id = str(customer_field.get("customer_id") or "") if isinstance(customer_field, dict) else ""
+
+    result: dict = {"received": kind}
+    dedupe_done = False
+    if webhook_id:
+        # idempotency gate: the Dodo endpoint retries failed deliveries up to
+        # 8 times - a replay must never re-activate or re-notify. Committed
+        # first, on its own connection; if processing then dies the id is
+        # released again so the retry can re-run this event.
+        try:
+            with db._conn() as conn:
+                conn.execute(
+                    "INSERT INTO webhook_events(webhook_id, kind, received_at) VALUES (?,?,?)",
+                    (webhook_id, kind, db.now()),
+                )
+            dedupe_done = True
+        except sqlite3_mod.IntegrityError:
+            return JSONResponse({"received": kind, "duplicate": True})
+    try:
+        tenant = _tenant_for_dodo(sub_id, email)
+        if kind in ("subscription.active", "payment.succeeded", "subscription.renewed"):
+            plan = str((data.get("metadata") or {}).get("plan") or "").lower()
+            if plan not in DODO_PLANS:
+                intent = _intent_by_subscription_or_email(sub_id, email)
+                plan = str((intent or {}).get("plan") or "").lower()
+            result["activation"] = _dodo_activate(plan, email, sub_id, customer_id)
+        elif kind in ("subscription.cancelled", "subscription.expired", "subscription.failed"):
+            if tenant is not None:
+                tenants.set_status(tenant["id"], "churned")
+                result["tenant"] = tenant["id"]
+                result["status"] = "churned"
+        elif kind in ("subscription.past_due", "subscription.on_hold", "payment.failed"):
+            if tenant is not None:
+                tenants.set_status(tenant["id"], "past_due")
+                result["tenant"] = tenant["id"]
+                result["status"] = "past_due"
+                notify.send(
+                    "Rankra: payment problem",
+                    [f"Tenant {tenant.get('name')} ({tenant['id']}) is past_due — the gate closes until the payment clears."],
+                )
+        elif kind == "subscription.updated":
+            mapped = {
+                "active": "active",
+                "past_due": "past_due",
+                "on_hold": "past_due",
+                "cancelled": "churned",
+                "expired": "churned",
+                "failed": "churned",
+                "paused": "suspended",
+                "unpaused": "active",
+            }.get(str(data.get("status") or ""))
+            if tenant is not None and mapped:
+                tenants.set_status(tenant["id"], mapped)
+                result["tenant"] = tenant["id"]
+                result["status"] = mapped
+        else:
+            result["ignored"] = True
+    except Exception:
+        # nothing was processed: release the id so Dodo's retry re-runs it
+        if dedupe_done:
+            with db._conn() as conn:
+                conn.execute("DELETE FROM webhook_events WHERE webhook_id = ?", (webhook_id,))
+        raise
+    return JSONResponse(result)
+
+
+# ------------------------------------------------------------ onboarding wizard
+
+
+_ONBOARDING_ENV = {
+    "SEOFORGE_SITE_URL": "site_url",
+    "GSC_PROPERTY": "gsc_property",
+    "GITHUB_TOKEN": "github_token",
+    "GITHUB_REPO": "github_repo",
+    "GITHUB_BASE_BRANCH": "github_base_branch",
+    "WP_API_URL": "wp_api_url",
+    "WP_USERNAME": "wp_username",
+    "WP_APP_PASSWORD": "wp_app_password",
+    "DATAFORSEO_LOGIN": "dataforseo_login",
+    "DATAFORSEO_PASSWORD": "dataforseo_password",
+}
+
+
+def _save_env_value(key: str, value: str) -> None:
+    """Upsert one KEY=VALUE line into the repo .env (secrets never displayed)."""
+    import os as os_mod
+
+    env_file = Path(__file__).resolve().parent.parent / ".env"
+    value = str(value or "").strip()
+    lines = env_file.read_text(encoding="utf-8").splitlines() if env_file.exists() else []
+    found = False
+    for i, line in enumerate(lines):
+        if line.strip().startswith(f"{key}="):
+            lines[i] = f"{key}={value}"
+            found = True
+            break
+    if not found:
+        lines.append(f"{key}={value}")
+    env_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    os_mod.environ[key] = value
+    # live-refresh the settings attribute when the env var maps to one
+    attr = _ONBOARDING_ENV.get(key)
+    if attr and hasattr(settings, attr):
+        if isinstance(getattr(settings, attr), int):
+            try:
+                setattr(settings, attr, int(value))
+            except ValueError:
+                pass
+        else:
+            setattr(settings, attr, value)
+
+
+def _onboarding_shell(title: str, body: str) -> str:
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>{title} — Rankra Setup</title>{DESIGN_SYSTEM_HEAD}</head>
+<body>
+  <header class="site-header"><div class="container nav-wrap">
+    <a href="/console" class="brand"><span>Rankra</span><span class="accent-dot"></span><span class="badge-pill">Setup</span></a>
+    <div class="nav-links"><a href="/console" class="nav-link">Console</a><a href="/pricing" class="nav-link">Pricing</a></div>
+  </div></header>
+  <main class="container" style="max-width:720px;padding-top:40px;padding-bottom:64px">{body}</main>
+</body></html>"""
+
+
+@app.get("/onboarding", response_class=HTMLResponse, include_in_schema=False)
+def onboarding_page():
+    body = """<p class="hero-eyebrow">Five steps, about five minutes</p>
+  <h1 style="font-size:30px;margin-bottom:20px">Connect your site</h1>
+  <p style="color:var(--dp-color-ink-secondary);margin-bottom:28px">
+    Each step saves into your <code>.env</code> (values are written to disk, never shown back).
+  </p>
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="card" style="padding:24px">
+      <h2 style="font-size:18px;margin-bottom:10px">1 · Your site URL</h2>
+      <form method="post" action="/onboarding/site">
+        <input name="url" placeholder="https://yourbrand.com" required style="width:70%;padding:12px;border:1px solid var(--dp-color-rule);border-radius:8px">
+        <button class="btn btn-primary">Save</button>
+      </form>
+    </div>
+    <div class="card" style="padding:24px">
+      <h2 style="font-size:18px;margin-bottom:10px">2 · Google Search Console</h2>
+      <p style="font-size:13px;color:var(--dp-color-ink-secondary);margin-bottom:10px">
+        Needs the OAuth client secret at <code>GSC_CREDENTIALS_PATH</code>. The browser popup opens on this host.
+      </p>
+      <form method="post" action="/onboarding/gsc">
+        <input name="property" placeholder="https://yourbrand.com/ or sc-domain:yourbrand.com" style="width:70%;padding:12px;border:1px solid var(--dp-color-rule);border-radius:8px">
+        <button class="btn btn-primary">Connect GSC</button>
+      </form>
+    </div>
+    <div class="card" style="padding:24px">
+      <h2 style="font-size:18px;margin-bottom:10px">3 · Where fixes ship</h2>
+      <p style="font-size:13px;color:var(--dp-color-ink-secondary);margin-bottom:10px">GitHub opens PRs; WordPress patches titles/metas/schema directly.</p>
+      <form method="post" action="/onboarding/connector">
+        <select name="connector" style="padding:10px;border:1px solid var(--dp-color-rule);border-radius:8px">
+          <option value="github">GitHub (pull requests)</option>
+          <option value="wordpress">WordPress (REST API)</option>
+        </select>
+        <div id="gh" style="margin-top:12px;display:grid;gap:8px">
+          <input name="github_repo" placeholder="owner/repo">
+          <input name="github_branch" placeholder="GITHUB_BASE_BRANCH (default main)">
+        </div>
+        <div id="wp" style="margin-top:12px;display:none">
+          <input name="wp_api_url" placeholder="https://yoursite.com">
+          <input name="wp_username" placeholder="WP username">
+          <input name="wp_app_password" placeholder="WP application password (xxxx xxxx xxxx xxxx)">
+        </div>
+        <button class="btn btn-primary" style="margin-top:12px">Save connector</button>
+      </form>
+    </div>
+    <div class="card" style="padding:24px">
+      <h2 style="font-size:18px;margin-bottom:10px">4 · DataForSEO (optional)</h2>
+      <p style="font-size:13px;color:var(--dp-color-ink-secondary);margin-bottom:10px">Keyword volumes, PAA trees, SERP data. Skip and the queue still works from GSC + crawl.</p>
+      <form method="post" action="/onboarding/dataforseo">
+        <input name="login" placeholder="DATAFORSEO_LOGIN" style="width:48%;padding:12px;border:1px solid var(--dp-color-rule);border-radius:8px">
+        <input name="password" type="password" placeholder="DATAFORSEO_PASSWORD" style="width:48%;padding:12px;border:1px solid var(--dp-color-rule);border-radius:8px">
+        <button class="btn btn-primary">Save</button>
+      </form>
+    </div>
+    <div class="card" style="padding:24px">
+      <h2 style="font-size:18px;margin-bottom:10px">5 · First scan</h2>
+      <p style="font-size:13px;color:var(--dp-color-ink-secondary);margin-bottom:10px">Crawls the site you saved in step 1, builds the scored queue, and shows the top 3 opportunities.</p>
+      <form method="post" action="/onboarding/scan">
+        <button class="btn btn-primary">Run the first scan</button>
+      </form>
+    </div>
+  </div>
+  <script>
+  var sel = document.querySelector('select[name=connector]');
+  function swap() {
+    document.getElementById('gh').style.display = sel.value === 'github' ? 'grid' : 'none';
+    document.getElementById('wp').style.display = sel.value === 'wordpress' ? 'grid' : 'none';
+  }
+  sel.addEventListener('change', swap); swap();
+  </script>"""
+    return _onboarding_shell("Setup", body)
+
+
+@app.post("/onboarding/site", include_in_schema=False)
+def onboarding_site(url: str = Form(...)):
+    target = url.strip()
+    if not target.startswith(("http://", "https://")):
+        target = f"https://{target}"
+    _save_env_value("SEOFORGE_SITE_URL", target.rstrip("/"))
+    return _onboarding_shell(
+        "Saved",
+        f'<div class="card" style="padding:32px"><p class="hero-eyebrow">Step 1 saved</p>'
+        f"<h1 style='font-size:24px'>{target}</h1>"
+        f'<a class="btn btn-primary" href="/onboarding">Continue to step 2 — GSC</a></div>',
+    )
+
+
+@app.post("/onboarding/gsc", include_in_schema=False)
+def onboarding_gsc(property: str = Form("")):
+    if property:
+        _save_env_value("GSC_PROPERTY", property if property.startswith(("http", "sc-domain:")) else f"https://{property}")
+    note = ""
+    if os.getenv("GSC_PROPERTY"):
+        try:
+            from . import gsc
+
+            note = gsc.run_oauth_flow()
+        except Exception as exc:
+            note = f"OAuth could not run: {type(exc).__name__}: {str(exc)[:200]} (check GSC_CREDENTIALS_PATH, then run cli gsc-auth)"
+    return _onboarding_shell(
+        "GSC",
+        f'<div class="card" style="padding:32px"><p class="hero-eyebrow">Step 2</p><p>{note or "GSC_PROPERTY saved — connect OAuth with the CLI (gsc-auth) when the secret file is ready."}</p>'
+        f'<a class="btn btn-primary" href="/onboarding">Continue to step 3 — connector</a></div>',
+    )
+
+
+@app.post("/onboarding/connector", include_in_schema=False)
+async def onboarding_connector(request: Request):
+    form = await request.form()
+    connector = str(form.get("connector", "github"))
+    saved = []
+    if connector == "github":
+        for field, key in (("github_repo", "GITHUB_REPO"), ("github_branch", "GITHUB_BASE_BRANCH")):
+            value = str(form.get(field) or "").strip()
+            if value:
+                _save_env_value(key, value)
+                saved.append(key)
+    else:
+        for field, key in (("wp_api_url", "WP_API_URL"), ("wp_username", "WP_USERNAME"), ("wp_app_password", "WP_APP_PASSWORD")):
+            value = str(form.get(field) or "").strip()
+            if value:
+                _save_env_value(key, value)
+                saved.append(key)
+    listing = ", ".join(saved) or "nothing new"
+    return _onboarding_shell(
+        "Connector",
+        f'<div class="card" style="padding:32px"><p class="hero-eyebrow">Step 3 saved</p><p>Wrote {listing}.</p>'
+        f'<a class="btn btn-primary" href="/onboarding">Continue to step 4 — DataForSEO</a></div>',
+    )
+
+
+@app.post("/onboarding/dataforseo", include_in_schema=False)
+def onboarding_dfs(login: str = Form(""), password: str = Form("")):
+    saved = []
+    if login:
+        _save_env_value("DATAFORSEO_LOGIN", login)
+        saved.append("DATAFORSEO_LOGIN")
+    if password:
+        _save_env_value("DATAFORSEO_PASSWORD", password)
+        saved.append("DATAFORSEO_PASSWORD")
+    return _onboarding_shell(
+        "DataForSEO",
+        f'<div class="card" style="padding:32px"><p class="hero-eyebrow">Step 4={" saved" if saved else " skipped"}</p>'
+        f'<a class="btn btn-primary" href="/onboarding">Continue to step 5 — first scan</a></div>',
+    )
+
+
+@app.post("/onboarding/scan", response_class=HTMLResponse, include_in_schema=False)
+def onboarding_scan():
+    import asyncio
+
+    from . import crawler, integrations
+
+    try:
+        crawl = asyncio.run(crawler.crawl_site(settings.site_url))
+    except Exception as exc:
+        crawl = {"error": f"{type(exc).__name__}: {str(exc)[:200]}"}
+    queue = integrations.recompute(persist=True)
+    top3 = (queue.get("top") or [])[:3]
+    items = "".join(
+        f"<li><b>{o['type']}</b> on {o['target']}"
+        f" <span style='color:var(--dp-color-ink-secondary)'>(impact {o['impact']}/effort {o['effort']}, score {o['score']})</span></li>"
+        for o in top3
+    ) or "<li>No scored opportunities yet — connect GSC or let the crawl finish.</li>"
+    error_line = f"<p style='color:#9b1c1c'><b>Crawl error:</b> {crawl.get('error')}</p>" if isinstance(crawl, dict) and crawl.get("error") else ""
+    return _onboarding_shell(
+        "First scan",
+        f"""<div class="card" style="padding:32px">
+    <p class="hero-eyebrow">First scan done</p>
+    <h1 style="font-size:24px;margin:6px 0 14px">Top 3 opportunities</h1>
+    {error_line}
+    <ul style="margin:0 0 20px 18px">{items}</ul>
+    <a class="btn btn-primary" href="/console/agent">Open the approval queue →</a>
+    <a class="btn btn-secondary" href="/console" style="margin-left:8px">Full console</a>
+  </div>""",
+    )
+
 
 
 # ------------------------------------------------------------ bot report
@@ -2085,6 +3138,12 @@ _V1_RUNS = {
 
 @app.middleware("http")
 async def tenant_api_guard(request: Request, call_next):
+    from . import access
+    denied = access.decision(request.url.path, request.method, request.headers.get("authorization", ""))
+    if denied:
+        status, code = denied
+        return JSONResponse({"error": code}, status_code=status,
+                            headers={"Cache-Control": "no-store"})
     if not request.url.path.startswith(API_PREFIX + "/"):
         return await call_next(request)
     from . import tenants
@@ -2158,13 +3217,42 @@ def api_run(kind: str, request: Request):
             400,
         )
     t = request.state.tenant
+    reservation = tenants.reserve_request({"id": t["tenant_id"], "plan": t["plan"]})
+    if reservation is None:
+        return JSONResponse({"error": "quota_exhausted"}, 429)
     try:
         with tenancy.scoped(t["tenant_id"]):
             result = fn() or {}
-    except Exception as exc:
-        return JSONResponse({"ok": False, "error": str(exc)[:200]}, 500)
-    tenants.meter(t["tenant_id"], "requests", 1)
+        if isinstance(result, dict) and (result.get("error") or result.get("status") in ("failed", "incomplete")):
+            tenants.release_request(reservation)
+            return JSONResponse({"ok": False, "error": "engine_incomplete"}, 502)
+    except (Exception, SystemExit):
+        tenants.release_request(reservation)
+        # Provider exceptions may contain tokens or customer data; do not echo them.
+        return JSONResponse({"ok": False, "error": "engine_execution_failed"}, 500)
     return {"ok": True, "tenant_id": t["tenant_id"], "result": _clip(result)}
+
+
+@app.middleware("http")
+async def request_trace(request: Request, call_next):
+    """Correlate responses without recording headers, query strings or bodies."""
+    import logging
+    import time
+    import uuid
+
+    request_id = uuid.uuid4().hex
+    request.state.request_id = request_id
+    started = time.monotonic()
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    route = request.scope.get("route")
+    logging.getLogger("rankra.requests").info(json.dumps({
+        "request_id": request_id, "method": request.method,
+        "route": getattr(route, "path", "unmatched"), "status": response.status_code,
+        "duration_ms": round((time.monotonic() - started) * 1000, 2),
+    }))
+    return response
 
 
 def serve(host="127.0.0.1", port=8808):

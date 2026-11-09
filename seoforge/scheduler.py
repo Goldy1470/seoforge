@@ -15,6 +15,8 @@ DEFAULT_JOBS = [
     {"name": "serp_watch", "kind": "watch", "interval_hours": 24},
     {"name": "outcome_validation", "kind": "outcomes", "interval_hours": 24},
     {"name": "prompt_positions", "kind": "prompts", "interval_hours": 24},
+    # the agent loop: stage the day's top fixes for human approval
+    {"name": "agent_run", "kind": "agent", "interval_hours": 24},
     # the position tracker's three lanes (the reference cron's schedule)
     {"name": "serp_positions_daily", "kind": "serp_refresh", "interval_hours": 24},
     {"name": "serp_retries_hourly", "kind": "serp_retries", "interval_hours": 1},
@@ -92,6 +94,10 @@ def run_job(job: dict) -> dict:
             result = outcomes.sweep()
         elif kind == "prompts":
             result = prompts.outcome_sweep()
+        elif kind == "agent":
+            from . import agent
+
+            result = agent.run(trigger="schedule")
         elif kind == "serp_refresh":
             from . import serp_scraper
 
@@ -107,6 +113,13 @@ def run_job(job: dict) -> dict:
         else:
             result = {"error": f"unknown job kind {kind}"}
         status = "done"
+        if isinstance(result, dict):
+            if result.get("error"):
+                status = "failed"
+            elif result.get("skipped") or result.get("status") in ("skipped", "not_configured", "manual_required"):
+                status = "skipped"
+            elif result.get("status") in ("failed", "incomplete"):
+                status = "failed"
     except SystemExit as exc:
         status, result = "skipped", {"error": str(exc)}
     except Exception as exc:
@@ -216,12 +229,30 @@ def nightly_delta() -> dict:
     lines.append("")
     for o in (opps.get("top") or [])[:5]:
         lines.append(f'- {o["type"]} {o["target"]} (impact {o["impact"]}/effort {o["effort"]})')
+
+    # Threshold trigger: any page losing >=40% of its clicks gets the agent
+    # to draft one fix immediately, on top of the digest. Failures here must
+    # not break the nightly digest.
+    threshold_results: list[dict] = []
+    try:
+        urgent = [m for m in movers if m.get("signal") == "loss" and abs(m.get("click_delta_pct") or 0) >= 40]
+        if urgent:
+            from . import agent
+
+            detail = f"click_delta_pct={urgent[0]['click_delta_pct']} on {urgent[0]['page']}"
+            threshold_results.append(agent.run(trigger="threshold", trigger_detail=detail, max_fixes=1))
+            lines.append("")
+            lines.append(f"agent threshold run: {threshold_results[0].get('status', '?')} ({detail})")
+    except Exception as exc:
+        lines.append(f"agent threshold run failed: {type(exc).__name__}: {str(exc)[:120]}")
+
     notify.send("SEOForge daily digest", lines)
     return {
         "movers": movers[:20],
         "mover_count": len(movers),
         "opportunities_count": opps.get("count"),
         "quick_wins": opps.get("quick_wins"),
+        "threshold_runs": threshold_results,
     }
 
 

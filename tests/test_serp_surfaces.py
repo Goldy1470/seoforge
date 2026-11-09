@@ -96,7 +96,7 @@ def test_scheduler_registers_the_three_tracker_lanes():
 
 def test_scheduler_lanes_dispatch_the_engine_calls():
     refresh = scheduler.run_job({"name": "serp_positions_daily", "kind": "serp_refresh"})
-    assert refresh == {"name": "serp_positions_daily", "status": "done", "result": ["error"]}
+    assert refresh == {"name": "serp_positions_daily", "status": "failed", "result": ["error"]}
 
     retries = scheduler.run_job({"name": "serp_retries_hourly", "kind": "serp_retries"})
     # the retry lane honours the setup gate exactly as the reference cron does
@@ -106,7 +106,7 @@ def test_scheduler_lanes_dispatch_the_engine_calls():
     assert digest["result"] == ["sent", "results"]
 
     stale = scheduler.run_job({"name": "serp_reticks_hourly", "kind": "serp_rety"})
-    assert stale["status"] == "done" and stale["result"] == ["error"]
+    assert stale["status"] == "failed" and stale["result"] == ["error"]
 
 
 def test_scheduler_lanes_run_a_real_refresh_through_the_kernel(monkeypatch):

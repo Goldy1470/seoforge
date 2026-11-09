@@ -19,13 +19,16 @@ DEFAULT_TENANT_ID = "owner"
 STATUSES = ("active", "trialing", "past_due", "churned", "suspended")
 GATE_OPEN = {"active", "trialing"}
 
-# The metering vocabulary: the operator seat is unmetered; 'customer'
-# carries one monthly request budget. Real tier names and budgets are a
-# pricing decision (the strategy doc), not a data-model one - this dict
-# is the single place to edit.
+# The metering vocabulary: the operator seat is unmetered; the two paid
+# tiers (Monitor, Agent) carry monthly request budgets that make sense for
+# one site: Monitor is a read-and-report tier, Agent runs the whole loop.
+# Real tier names and budgets are a pricing decision (the strategy doc),
+# not a data-model one - this dict is the single place to edit.
 PLAN_LIMITS = {
     "owner": {"monthly_requests": None},
     "customer": {"monthly_requests": 10000},
+    "monitor": {"monthly_requests": 2000},
+    "agent": {"monthly_requests": 20000},
 }
 
 _TENANT_COLS = "id, name, plan, status, created_at, notes"
@@ -169,6 +172,8 @@ def gate(tenant: dict | None) -> dict:
     """The plan gate: active and trialing open the door; past_due,
     churned and suspended answer closed with the reason."""
     status = str((tenant or {}).get("status") or "")
+    if tenant and tenant.get("plan") not in PLAN_LIMITS:
+        return {"gate": "closed", "reason": "unknown_plan", "status": status}
     if status in GATE_OPEN:
         return {"gate": "open", "status": status}
     return {"gate": "closed", "reason": status or "unknown", "status": status}
@@ -178,19 +183,9 @@ def gate(tenant: dict | None) -> dict:
 
 
 def meter(tenant_id: str, metric: str = "requests", value: int = 1, month: str | None = None) -> dict:
-    """Add to the month's counter (UPDATE-then-INSERT, so the same SQL
-    answers on both dialects and keys up cleanly)."""
+    """Atomically add positive units to a monthly metric."""
     month = month or now()[:7]
-    d = directory()
-    updated = d.execute(
-        "UPDATE usage SET value = value + ? WHERE tenant_id = ? AND month = ? AND metric = ?",
-        (int(value), tenant_id, month, metric),
-    )
-    if not updated:
-        d.execute(
-            "INSERT INTO usage(tenant_id, month, metric, value) VALUES (?,?,?,?)",
-            (tenant_id, month, metric, int(value)),
-        )
+    directory().reserve_usage(tenant_id, month, metric, int(value), None)
     return usage(tenant_id, month)
 
 
@@ -216,3 +211,20 @@ def remaining(tenant: dict) -> int | None:
 def over_quota(tenant: dict) -> bool:
     r = remaining(tenant)
     return r is not None and r <= 0
+
+
+def reserve_request(tenant: dict) -> dict | None:
+    """Reserve quota before execution; the captured month survives rollover."""
+    month = now()[:7]
+    limit = plan_limits(tenant.get("plan", "")).get("monthly_requests")
+    if not directory().reserve_usage(tenant["id"], month, "requests", 1, limit):
+        return None
+    return {"tenant_id": tenant["id"], "month": month}
+
+
+def release_request(reservation: dict) -> None:
+    directory().execute(
+        "UPDATE usage SET value = CASE WHEN value > 0 THEN value - 1 ELSE 0 END "
+        "WHERE tenant_id = ? AND month = ? AND metric = ?",
+        (reservation["tenant_id"], reservation["month"], "requests"),
+    )

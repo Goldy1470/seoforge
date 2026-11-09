@@ -421,6 +421,104 @@ CREATE TABLE IF NOT EXISTS serp_retry_queue (
     )
 
 
+def _v8_crawl_final_url(conn):
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(pages)")}
+    if "final_url" not in columns:
+        conn.execute("ALTER TABLE pages ADD COLUMN final_url TEXT")
+
+
+def _v9_crawl_evidence(conn):
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(pages)")}
+    for name, kind in (("initial_status", "INTEGER"), ("redirect_chain", "TEXT"), ("fetch_error", "TEXT"),
+                       ("h1_first", "TEXT"), ("h1_second", "TEXT"), ("h2_first", "TEXT"), ("h2_second", "TEXT"),
+                       ("hreflang", "TEXT"), ("pagination", "TEXT"), ("response_headers", "TEXT")):
+        if name not in columns:
+            conn.execute(f"ALTER TABLE pages ADD COLUMN {name} {kind}")
+
+
+def _v10_agent_tables(conn):
+    """The Rankra agent loop: one row per agent execution cycle, the staged
+    fixes awaiting a human review (never shipped without an explicit
+    approve call), and what the agent learned from each measured outcome.
+    Append-only: existing tables are untouched."""
+    conn.executescript(
+        """
+CREATE TABLE IF NOT EXISTS agent_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  site TEXT NOT NULL,
+  trigger TEXT NOT NULL,
+  trigger_detail TEXT,
+  started_at TEXT NOT NULL,
+  finished_at TEXT,
+  status TEXT DEFAULT 'running',
+  opportunities_found INTEGER,
+  fixes_staged INTEGER,
+  error TEXT
+);
+
+CREATE TABLE IF NOT EXISTS approval_queue (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id INTEGER REFERENCES agent_runs(id),
+  opportunity_id INTEGER,
+  opp_type TEXT NOT NULL,
+  target_url TEXT NOT NULL,
+  impact REAL,
+  effort REAL,
+  evidence TEXT,
+  fix_description TEXT NOT NULL,
+  fix_payload TEXT NOT NULL,
+  diff_before TEXT,
+  diff_after TEXT,
+  connector TEXT,
+  status TEXT DEFAULT 'pending',
+  created_at TEXT NOT NULL,
+  reviewed_at TEXT,
+  shipped_at TEXT,
+  ship_result TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_aq_status ON approval_queue(status);
+
+CREATE TABLE IF NOT EXISTS agent_memory (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  site TEXT NOT NULL,
+  opp_type TEXT NOT NULL,
+  connector TEXT,
+  outcome TEXT,
+  learned_at TEXT NOT NULL
+);
+"""
+    )
+
+
+def _v11_billing_dodo(conn):
+    """Dodo Payments billing: the checkout intent stamped the moment a
+    hosted checkout session is created (so the success redirect and a
+    metadata-less webhook can both resolve the plan), and every processed
+    webhook id - Dodo retries failed deliveries up to 8 times, so plan
+    activation must be idempotent across restarts, not just in memory.
+    Append-only: existing tables are untouched."""
+    conn.executescript(
+        """
+CREATE TABLE IF NOT EXISTS checkout_intents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  checkout_ref TEXT NOT NULL UNIQUE,
+  session_id TEXT,
+  plan TEXT NOT NULL,
+  email TEXT,
+  subscription_id TEXT,
+  status TEXT DEFAULT 'created',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS webhook_events (
+  webhook_id TEXT PRIMARY KEY,
+  kind TEXT,
+  received_at TEXT NOT NULL
+);
+"""
+    )
+
+
 MIGRATIONS: list = [
     (1, "initial schema (pages + crawl engine tables)", _v1_initial_schema),
     (2, "ai_bot_ranges cache for AI-operator published IP ranges", _v2_ai_bot_ranges),
@@ -429,6 +527,10 @@ MIGRATIONS: list = [
     (5, "opportunity outcome capture: completion stamp, verdict, validation, event trail", _v5_outcome_measurements),
     (6, "prompts + prompt_results: tracked prompts, pasted-in AI answers with parsed citation metrics", _v6_prompts),
     (7, "serp tracking: domains, tracked keywords with device/country/city, retry queue", _v7_serp_tracking),
+    (8, "persist final crawl destinations to distinguish redirects from duplicate pages", _v8_crawl_final_url),
+    (9, "crawl response traces, heading fields, language and pagination evidence", _v9_crawl_evidence),
+    (10, "rankra agent: agent_runs, the approval queue of staged fixes, agent memory", _v10_agent_tables),
+    (11, "rankra billing: checkout intents and webhook idempotency for Dodo Payments", _v11_billing_dodo),
 ]
 
 

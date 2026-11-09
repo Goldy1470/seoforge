@@ -25,11 +25,40 @@ def main():
     sp = sub.add_parser("crawl")
     sp.add_argument("url", nargs="?", default=settings.site_url)
 
+    sp = sub.add_parser("render-page")
+    sp.add_argument("url")
+    sp.add_argument("--wait-ms", type=int, default=1500)
+    sp = sub.add_parser("render-crawl")
+    sp.add_argument("url")
+    sp.add_argument("--max-pages", type=int, default=3)
+    sp.add_argument("--wait-ms", type=int, default=1500)
+    sub.add_parser("render-readiness")
+    sp = sub.add_parser("dom-compare")
+    sp.add_argument("url")
+    sp.add_argument("raw_html")
+    sp.add_argument("rendered_html")
+    sp.add_argument("--browser", default=None)
+    sp.add_argument("--captured-at", default=None)
+    sp = sub.add_parser("rank-report")
+    sp.add_argument("--domain", default=None)
+    sub.add_parser("crawl-inventory")
+    sub.add_parser("site-audit-report")
+    sub.add_parser("readiness")
     sub.add_parser("audit")
     sp = sub.add_parser("gsc-auth")
     sp = sub.add_parser("gsc-opportunities")
     sp.add_argument("kind", nargs="?", default="striking", choices=["striking", "cannibal", "lowctr", "pages"])
 
+    sp = sub.add_parser("keyword-report")
+    sp.add_argument("seed")
+    sp.add_argument("--location", type=int, default=2840)
+    sp.add_argument("--language", default="en")
+    sp = sub.add_parser("domain-gap")
+    sp.add_argument("own_domain")
+    sp.add_argument("competitor_domain")
+    sp.add_argument("--location", type=int, default=2840)
+    sp.add_argument("--language", default="en")
+    sp.add_argument("--limit", type=int, default=100)
     sp = sub.add_parser("keyword-ideas")
     sp.add_argument("seed")
     sp = sub.add_parser("serp")
@@ -266,6 +295,30 @@ def main():
         except safe_fetch.FetchError as e:
             print(f"refused: {e.code} - {e}", file=sys.stderr)
             raise SystemExit(2)
+    elif cmd == "render-page":
+        from . import renderer
+        _out(asyncio.run(renderer.render_page(args.url, wait_ms=args.wait_ms)), full=True)
+    elif cmd == "render-crawl":
+        from . import renderer
+        _out(asyncio.run(renderer.render_crawl(args.url, max_pages=args.max_pages, wait_ms=args.wait_ms)), full=True)
+    elif cmd == "render-readiness":
+        from . import render_compare
+        _out(render_compare.readiness(), full=True)
+    elif cmd == "dom-compare":
+        from . import render_compare
+        _out(render_compare.compare(args.url, args.raw_html, args.rendered_html, browser=args.browser, captured_at=args.captured_at), full=True)
+    elif cmd == "rank-report":
+        from . import rank_report
+        _out(rank_report.build(args.domain), full=True)
+    elif cmd == "crawl-inventory":
+        from . import site_audit
+        _out(site_audit.export_crawl_inventory(), full=True)
+    elif cmd == "site-audit-report":
+        from . import site_audit
+        _out(site_audit.build(), full=True)
+    elif cmd == "readiness":
+        from . import readiness
+        _out(readiness.report(), full=True)
     elif cmd == "audit":
         from . import orchestrator
 
@@ -281,6 +334,12 @@ def main():
             _out(gsc.pages())
         else:
             _out(gsc.low_ctr())
+    elif cmd == "keyword-report":
+        from . import research_reports
+        _out(asyncio.run(research_reports.keyword_report(args.seed, args.location, args.language)), full=True)
+    elif cmd == "domain-gap":
+        from . import research_reports
+        _out(asyncio.run(research_reports.domain_gap(args.own_domain, args.competitor_domain, args.location, args.language, args.limit)), full=True)
     elif cmd == "keyword-ideas":
         _out(asyncio.run(keywords.keyword_suggestions(args.seed)))
     elif cmd == "serp":

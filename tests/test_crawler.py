@@ -96,3 +96,9 @@ def test_crawl_refuses_loopback_even_on_default_port():
     with pytest.raises(FetchError) as e:
         asyncio.run(crawler.crawl_site("http://127.0.0.1/"))
     assert e.value.code == "blocked"
+
+
+def test_query_variants_are_distinct_and_fragments_are_not():
+    assert crawler._norm("https://example.com/products?page=1#top") == "https://example.com/products?page=1"
+    assert crawler._norm("https://example.com/products?page=1") != crawler._norm("https://example.com/products?page=2")
+    assert crawler._norm("https://example.com/products?a=1&b=2") == "https://example.com/products?a=1&b=2"

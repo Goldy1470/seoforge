@@ -202,15 +202,19 @@ async def _openai_citation(question: str, brand: str | None = None) -> dict:
         )
         r.raise_for_status()
         text = r.json()["choices"][0]["message"]["content"]
-    b = (brand or settings.brand_name).lower()
-    dom = settings.site_url.split("//")[-1]
-    return {
-        "question": question,
-        "brand_cited": b in text.lower(),
-        "domain_cited": dom in text.lower(),
-        "cited_bands": [m for m in ("[" + dom, "http", "https") if m in text.lower()],
-        "answer_preview": text[:600],
-    }
+    return {"question": question, **citation_evidence(text, brand), "answer_preview": text[:600]}
+
+
+def citation_evidence(text: str, brand: str | None = None) -> dict:
+    """Separate a brand mention from actual links to its domain."""
+    import re
+    from . import prompts
+    urls = re.findall(r"https?://[^\s<>\)\]\"']+", text)
+    citations = [{"url": url.rstrip(".,;:!")} for url in urls]
+    count = prompts.count_own_domain_citations(citations, [settings.site_url])
+    name = brand or settings.brand_name
+    return {"brand_cited": bool(name and prompts.count_occurrences(prompts.matchable_text(text), name)),
+            "domain_cited": count > 0, "citation_count": count, "citations": citations}
 
 
 def ai_citation_check(questions: list[str], brand: str | None = None) -> dict:
@@ -220,11 +224,15 @@ def ai_citation_check(questions: list[str], brand: str | None = None) -> dict:
             results.append(asyncio.run(_openai_citation(q, brand)))
         except Exception as exc:
             results.append({"question": q, "error": str(exc)[:200]})
-    cited = sum(1 for r in results if r.get("brand_cited") or r.get("domain_cited"))
-    db.save_report(
-        "ai_citation_check", {"results": results, "cited": cited, "total": len(results)}
-    )
-    return {"cited": cited, "total": len(results), "results": results}
+    measured = [r for r in results if not r.get("error") and not r.get("skipped")]
+    cited = sum(1 for r in measured if r.get("domain_cited"))
+    report = {"cited": cited, "total": len(results), "measured": len(measured),
+              "failed": sum(1 for r in results if r.get("error")),
+              "skipped": sum(1 for r in results if r.get("skipped")),
+              "status": "measured" if measured and len(measured) == len(results) else "incomplete",
+              "measurement": "scripted_model_response", "results": results}
+    db.save_report("ai_citation_check", report)
+    return report
 
 
 def run_sync(site: str | None = None) -> dict:

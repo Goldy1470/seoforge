@@ -23,7 +23,7 @@ _R_STATUS_PASS = 200
 class _Resp:
     """Field-compatible shim over safe_fetch.FetchResult for the crawl worker."""
 
-    __slots__ = ("status", "content_type", "text", "url", "size")
+    __slots__ = ("status", "content_type", "text", "url", "size", "redirect_chain", "response_headers", "error_code", "initial_status")
 
     def __init__(self, status: int, content_type: str, text: str, url: str, size: int = 0):
         self.status = status
@@ -31,6 +31,10 @@ class _Resp:
         self.text = text
         self.url = url
         self.size = size
+        self.redirect_chain = []
+        self.response_headers = {}
+        self.error_code = None
+        self.initial_status = status
 
 # Offline configuration: never fetch the live Public Suffix List; always use
 # the snapshot bundled inside the tldextract wheel.
@@ -39,7 +43,7 @@ _TLDX = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
 
 def _norm(url: str) -> str:
     p = urlsplit(url)
-    return urlunsplit((p.scheme, p.netloc, p.path or "/", "", ""))
+    return urlunsplit((p.scheme, p.netloc, p.path or "/", p.query, ""))
 
 
 def _host(url: str) -> str:
@@ -74,7 +78,7 @@ async def _load_sitemaps(client: httpx.AsyncClient, origin: str, resolver=None) 
                 locs.append(_norm(m.group(1)))
 
     locs: list[str] = []
-    robots = await _fetch_robots(client, origin)
+    robots = await _fetch_robots(client, origin, resolver)
     sitemap_paths = re.findall(r"sitemap:\s*(\S+)", robots)
     if not sitemap_paths:
         sitemap_paths = [urljoin(origin, "/sitemap.xml")]
@@ -125,6 +129,13 @@ async def _fetch_robots_object(client: httpx.AsyncClient, origin: str, resolver=
 
 def _parse_page(url: str, text: str, base: str) -> dict:
     soup = BeautifulSoup(text, "lxml")
+    base_tag = soup.find("base", href=True)
+    if base_tag:
+        base = urljoin(base, base_tag["href"])
+    h1_values = [heading.get_text(" ", strip=True) for heading in soup.find_all("h1")]
+    h2_values = [heading.get_text(" ", strip=True) for heading in soup.find_all("h2")]
+    hreflang = [{"language": link.get("hreflang", ""), "url": urljoin(base, link.get("href", ""))} for link in soup.find_all("link", hreflang=True)]
+    pagination = {relation: [urljoin(base, link.get("href", "")) for link in soup.find_all("link", rel=relation, href=True)] for relation in ("prev", "next")}
     title = (soup.title.string or "").strip() if soup.title else ""
     meta = soup.find("meta", attrs={"name": "description"})
     robots_tag = soup.find("meta", attrs={"name": "robots"})
@@ -140,6 +151,21 @@ def _parse_page(url: str, text: str, base: str) -> dict:
     )
     h1 = " | ".join(h.get_text(" ", strip=True) for h in soup.find_all("h1")[:2])
     headings = [h.get_text(" ", strip=True) for h in soup.find_all(["h2", "h3"])][:10]
+    jsonld_types = []
+    def schema_types(node):
+        if isinstance(node, list):
+            for child in node:
+                schema_types(child)
+        elif isinstance(node, dict):
+            types = node.get("@type", [])
+            jsonld_types.extend([types] if isinstance(types, str) else [t for t in types if isinstance(t, str)] if isinstance(types, list) else [])
+            if "@graph" in node:
+                schema_types(node["@graph"])
+    for script in soup.find_all("script", type="application/ld+json"):
+        try:
+            schema_types(json.loads(script.string or script.get_text() or "{}"))
+        except (ValueError, TypeError):
+            jsonld_types.append("INVALID")
     for tag in soup(["script", "style", "noscript", "svg"]):
         tag.decompose()
     text = soup.get_text(" ", strip=True)
@@ -163,17 +189,7 @@ def _parse_page(url: str, text: str, base: str) -> dict:
                 }
             )
     imgs = soup.find_all("img")
-    missing_alt = sum(1 for i in imgs if not (i.get("alt") or "").strip())
-    jsonld_types = []
-    for s in soup.find_all("script", type="application/ld+json"):
-        try:
-            data = json.loads(s.string or "{}")
-            items = data if isinstance(data, list) else [data]
-            jsonld_types += [
-                d.get("@type", "?") for d in items if isinstance(d, dict)
-            ]
-        except Exception:
-            jsonld_types.append("INVALID")
+    missing_alt = sum(1 for i in imgs if not i.has_attr("alt"))
     return {
         "title": title,
         "meta_desc": (meta.get("content") or "").strip() if meta else "",
@@ -181,6 +197,9 @@ def _parse_page(url: str, text: str, base: str) -> dict:
         "canonical": (
             urljoin(base, canonical.get("href", "")).split("#")[0] if canonical else ""
         ),
+        "h1_first": h1_values[0] if h1_values else "", "h1_second": h1_values[1] if len(h1_values) > 1 else "",
+        "h2_first": h2_values[0] if h2_values else "", "h2_second": h2_values[1] if len(h2_values) > 1 else "",
+        "hreflang": hreflang, "pagination": pagination,
         "h1": h1,
         "headings": headings,
         "first_text": first_text,
@@ -208,14 +227,19 @@ async def _fetch(client: httpx.AsyncClient, url: str, rp: robotparser.RobotFileP
             resolver=resolver,
             timeout=settings.request_timeout,
         )
-    except FetchError as e:
-        if e.code == "http_error":
-            ms = int((asyncio.get_event_loop().time() - t0) * 1000)
-            return _Resp(e.status or 0, "", "", url, 0), ms
-        return None  # blocked / unreachable / timeout: recorded like a dead page
+    except FetchError as error:
+        ms = int((asyncio.get_event_loop().time() - t0) * 1000)
+        response = _Resp(error.status or 0, "", "", error.final_url or url)
+        response.error_code = error.code
+        response.redirect_chain = error.redirect_chain
+        response.initial_status = error.initial_status
+        return response, ms
     ms = int((asyncio.get_event_loop().time() - t0) * 1000)
-    size = len(r.body_bytes)
-    return _Resp(r.status, r.content_type, r.text, r.url, size), ms
+    response = _Resp(r.status, r.content_type, r.text, r.url, len(r.body_bytes))
+    response.redirect_chain = r.redirect_chain
+    response.response_headers = r.response_headers
+    response.initial_status = r.redirect_chain[0]["status"] if r.redirect_chain else r.status
+    return response, ms
 
 
 async def crawl_site(start_url: str, job_id: str | None = None, *, transport=None, resolver=None) -> dict:
@@ -225,7 +249,7 @@ async def crawl_site(start_url: str, job_id: str | None = None, *, transport=Non
     check_url(start)
     origin = urljoin(start, "/")
     reg_domain = _registrable(start)
-    job_id = job_id or db.start_job("crawl", {"start": start})
+    job_id = job_id or db.start_job("crawl", {"start": start, "max_pages": settings.max_pages, "max_depth": settings.max_depth, "respect_robots": settings.respect_robots})
 
     queue: asyncio.Queue = asyncio.Queue()
     pages: dict[str, dict] = {}
@@ -278,6 +302,8 @@ async def crawl_site(start_url: str, job_id: str | None = None, *, transport=Non
                         "response_ms": ms,
                         "size_bytes": resp.size,
                         "final_url": _norm(str(resp.url)),
+                        "initial_status": resp.initial_status, "redirect_chain": resp.redirect_chain,
+                        "fetch_error": resp.error_code, "response_headers": resp.response_headers,
                     }
                     if resp.status == _R_STATUS_PASS and "text/html" in (resp.content_type or ""):
                         rec.update(_parse_page(url, resp.text, str(resp.url)))
@@ -294,6 +320,10 @@ async def crawl_site(start_url: str, job_id: str | None = None, *, transport=Non
         for t in tasks:
             t.cancel()
     summary = _summarize(pages, edges)
+    summary["coverage"] = {"max_pages": settings.max_pages, "max_depth": settings.max_depth,
+                           "page_limit_reached": len(pages) >= settings.max_pages,
+                           "render_mode": "raw_html", "robots_respected": settings.respect_robots,
+                           "redirect_chains_captured": True}
     _persist(job_id, pages, edges, summary)
     db.finish_job(job_id, summary)
     return {"job_id": job_id, "pages": len(pages), "summary": summary}
@@ -340,8 +370,8 @@ def _norm_text(s: str) -> str:
 
 SQL_UPSERT_PAGE = """INSERT INTO pages(job_id,url,status,depth,title,meta_desc,h1,canonical,
    meta_robots,word_count,links_out,response_ms,size_bytes,jsonld,
-   images_missing_alt,headings,first_text,viewport,render_blockers,js_flag,harvested_at)
-   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+   images_missing_alt,headings,first_text,viewport,render_blockers,js_flag,harvested_at,final_url,initial_status,redirect_chain,fetch_error,h1_first,h1_second,h2_first,h2_second,hreflang,pagination,response_headers)
+   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
    ON CONFLICT(url) DO UPDATE SET
      job_id=excluded.job_id, status=excluded.status, depth=excluded.depth,
      title=excluded.title, meta_desc=excluded.meta_desc, h1=excluded.h1,
@@ -351,7 +381,9 @@ SQL_UPSERT_PAGE = """INSERT INTO pages(job_id,url,status,depth,title,meta_desc,h
      jsonld=excluded.jsonld, images_missing_alt=excluded.images_missing_alt,
      headings=excluded.headings, first_text=excluded.first_text,
      viewport=excluded.viewport, render_blockers=excluded.render_blockers,
-     js_flag=excluded.js_flag, harvested_at=excluded.harvested_at"""
+     js_flag=excluded.js_flag, harvested_at=excluded.harvested_at, final_url=excluded.final_url, initial_status=excluded.initial_status, redirect_chain=excluded.redirect_chain, fetch_error=excluded.fetch_error,
+     h1_first=excluded.h1_first,h1_second=excluded.h1_second,h2_first=excluded.h2_first,h2_second=excluded.h2_second,
+     hreflang=excluded.hreflang,pagination=excluded.pagination,response_headers=excluded.response_headers"""
 
 
 def _persist(job_id: str, pages: dict, edges, summary: dict) -> None:
@@ -382,6 +414,10 @@ def _persist(job_id: str, pages: dict, edges, summary: dict) -> None:
                     r.get("render_blockers"),
                     r.get("js_flag"),
                     stamp,
+                    r.get("final_url"),
+                    r.get("initial_status"), json.dumps(r.get("redirect_chain", [])), r.get("fetch_error"),
+                    r.get("h1_first"), r.get("h1_second"), r.get("h2_first"), r.get("h2_second"),
+                    json.dumps(r.get("hreflang", [])), json.dumps(r.get("pagination", {})), json.dumps(r.get("response_headers", {})),
                 ),
             )
         conn.executemany(

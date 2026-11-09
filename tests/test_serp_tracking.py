@@ -140,6 +140,7 @@ def test_delete_keywords_dequeues_and_recounts():
 
 
 def test_record_success_stamps_and_clears_error(monkeypatch):
+    monkeypatch.setattr(st, "now", lambda: "2026-10-25T09:00:00+00:00")
     k = st.add_keyword("track me", "record.com")
     old_stamp = k["last_updated"]
     st.queue_retry(k["id"], "old failure")

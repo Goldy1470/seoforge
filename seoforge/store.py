@@ -91,20 +91,17 @@ class Directory:
     def _connect_postgres(self):
         try:
             import psycopg
+        except ImportError:
+            psycopg = None
+        if psycopg is not None:
             from psycopg.rows import dict_row
-
             conn = psycopg.connect(self.url, row_factory=dict_row)
             conn.autocommit = True
             return conn
-        except Exception:
-            pass
         try:
             import psycopg2
-        except Exception as exc:
-            raise RuntimeError(
-                "a postgres driver is required for a postgresql:// directory:"
-                " pip install psycopg[binary]"
-            ) from exc
+        except ImportError as exc:
+            raise RuntimeError("a postgres driver is required for a postgresql:// directory: pip install psycopg[binary]") from exc
         conn = psycopg2.connect(self.url)
         conn.autocommit = True
         return conn
@@ -155,11 +152,37 @@ class Directory:
         with self._conn.cursor() as cur:
             cur.execute(sql, params)
             cols = [c.name for c in cur.description]
-            return [dict(zip(cols, row)) for row in cur.fetchall()]
+            return [dict(row) if isinstance(row, dict) else dict(zip(cols, row)) for row in cur.fetchall()]
 
     def query_one(self, sql: str, params: tuple = ()) -> dict | None:
         rows = self.query(sql, params)
         return rows[0] if rows else None
+
+    def reserve_usage(self, tenant_id: str, month: str, metric: str,
+                      amount: int, limit: int | None) -> bool:
+        """One conditional SQL statement reserves units across workers."""
+        if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
+            raise ValueError("reservation amount must be a positive integer")
+        if limit is not None and (limit < 0 or amount > limit):
+            return False
+        condition = "" if limit is None else " WHERE usage.value + excluded.value <= ?"
+        sql = ("INSERT INTO usage(tenant_id, month, metric, value) VALUES (?,?,?,?) "
+               "ON CONFLICT(tenant_id, month, metric) DO UPDATE "
+               "SET value = usage.value + excluded.value" + condition + " RETURNING value")
+        params = (tenant_id, month, metric, amount) + (() if limit is None else (limit,))
+        if self.backend == "sqlite":
+            try:
+                cursor = self._conn.execute(sql, params)
+                row = cursor.fetchone()
+                cursor.close()
+                self._conn.commit()
+                return row is not None
+            except Exception:
+                self._conn.rollback()
+                raise
+        with self._conn.cursor() as cursor:
+            cursor.execute(self._translate(sql), params)
+            return cursor.fetchone() is not None
 
     # ------------------------------------------------------- internals
 

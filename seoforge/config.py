@@ -101,6 +101,26 @@ class Settings:
     default_geo: str = os.getenv("SEOFORGE_GEO", "United States")
     default_language: str = os.getenv("SEOFORGE_LANGUAGE", "en")
 
+    # ---- Rankra agent ----
+    rankra_agent_max_fixes: int = int(os.getenv("RANKRA_AGENT_MAX_FIXES", "3") or 3)
+    rankra_llm_provider: str = os.getenv("RANKRA_LLM_PROVIDER", "gemini")  # gemini | openai | anthropic
+    rankra_webhook_secret: str = os.getenv("RANKRA_WEBHOOK_SECRET", "")
+
+    # ---- Rankra site connectors ----
+    github_token: str = os.getenv("GITHUB_TOKEN", "")
+    github_repo: str = os.getenv("GITHUB_REPO", "")  # owner/repo
+    github_base_branch: str = os.getenv("GITHUB_BASE_BRANCH", "main")
+
+    wp_api_url: str = os.getenv("WP_API_URL", "")
+    wp_username: str = os.getenv("WP_USERNAME", "")
+    wp_app_password: str = os.getenv("WP_APP_PASSWORD", "")
+
+    # ---- Rankra billing (Dodo Payments) ----
+    dodo_api_key: str = os.getenv("DODO_PAYMENTS_API_KEY", "")
+    dodo_webhook_key: str = os.getenv("DODO_PAYMENTS_WEBHOOK_KEY", "")
+    dodo_monitor_product_id: str = os.getenv("DODO_MONITOR_PRODUCT_ID", "")  # Monitor plan product
+    dodo_agent_product_id: str = os.getenv("DODO_AGENT_PRODUCT_ID", "")  # Agent plan product
+
     def ensure_dirs(self) -> None:
         Path(self.exports_dir).mkdir(parents=True, exist_ok=True)
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)

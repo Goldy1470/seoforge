@@ -134,5 +134,7 @@ def test_the_engine_run_happens_in_the_tenants_own_file(client, monkeypatch):
 
 
 def test_the_operator_dashboard_stays_open(client):
-    r = client.get("/")
-    assert r.status_code == 200  # local tool: no key required
+    # Marketing site and the operator console are both open. The tenant key
+    # is only required on /api/v1.
+    assert client.get("/").status_code == 200
+    assert client.get("/console").status_code == 200

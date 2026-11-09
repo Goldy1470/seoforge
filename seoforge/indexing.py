@@ -96,9 +96,12 @@ def make_indexnow_key(site: str | None = None) -> dict:
 
 
 def indexnow_submit(urls: list[str], key: str | None = None) -> dict:
+    if not urls:
+        return {"status": "skipped", "submitted": 0, "error": "no URLs supplied"}
     if not key:
         kg = make_indexnow_key()
         return {
+            "status": "not_configured", "submitted": 0,
             "error": "no key provided - one-time setup",
             **kg,
             "next": f"1) upload a file at {kg['upload_to']} containing: {kg['key']} -> "
@@ -118,17 +121,16 @@ def indexnow_submit(urls: list[str], key: str | None = None) -> dict:
             headers={"Content-Type": "application/json; charset=utf-8"},
         )
     codes = {200: "ok", 202: "accepted", 400: "bad payload", 403: "key file missing/wrong", 422: "url not on host"}
-    return {"submitted": len(urls[:10000]), "http": r.status_code, "note": codes.get(r.status_code, "see indexnow docs")}
+    return {"submitted": len(urls[:10000]) if r.status_code in (200, 202) else 0,
+            "attempted": len(urls[:10000]), "status": "accepted" if r.status_code in (200, 202) else "failed",
+            "http": r.status_code, "note": codes.get(r.status_code, "see indexnow docs")}
 
 
 def ping_sitemap() -> dict:
-    sm = f"{settings.site_url.rstrip('/')}/sitemap.xml"
-    try:
-        r = httpx.get("https://www.google.com/ping", params={"sitemap": sm}, timeout=30)
-        code = r.status_code
-    except Exception as exc:
-        code = f"error: {exc}"[:120]
-    return {"sitemap": sm, "google_ping": code}
+    sm = urljoin(settings.site_url.rstrip("/") + "/", "/sitemap.xml")
+    return {"sitemap": sm, "google_ping": "deprecated", "status": "manual_required",
+            "next": "Declare the sitemap in robots.txt and submit it in Google Search Console.",
+            "reference": "https://developers.google.com/search/blog/2023/06/sitemaps-lastmod-ping"}
 
 
 BRAVE_SUBMIT_URL = "https://search.brave.com/submit-url"

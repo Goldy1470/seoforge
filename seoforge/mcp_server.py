@@ -19,6 +19,41 @@ mcp = FastMCP(
 
 
 @mcp.tool()
+def keyword_research_report(seed: str, location: int = 2840, language: str = "en") -> dict:
+    """Paid provider request: market-specific keyword research with provenance and CSV/JSON exports."""
+    from . import research_reports
+    return asyncio.run(research_reports.keyword_report(seed, location, language))
+
+
+@mcp.tool()
+def competitor_domain_gap(own_domain: str, competitor_domain: str, location: int = 2840, language: str = "en", limit: int = 100) -> dict:
+    """Paid provider request: organic keywords present for a competitor and absent in the provider's own-domain dataset."""
+    from . import research_reports
+    return asyncio.run(research_reports.domain_gap(own_domain, competitor_domain, location, language, limit))
+
+
+@mcp.tool()
+def position_evidence_report(domain: str = "") -> dict:
+    """Dimension-specific rankings, collection failures and unmeasured keywords without invented losses."""
+    from . import rank_report
+    return rank_report.build(domain or None)
+
+
+@mcp.tool()
+def technical_audit_report() -> dict:
+    """Evidence-backed findings from the latest completed crawl, with CSV/JSON exports and change tracking."""
+    from . import site_audit
+    return site_audit.build()
+
+
+@mcp.tool()
+def platform_readiness() -> dict:
+    """Inventory all nine workflows without network calls. Configuration is not live verification."""
+    from . import readiness
+    return readiness.report()
+
+
+@mcp.tool()
 def crawl_site(url: str = "") -> dict:
     """Crawl a site like Screaming Frog: titles, metas, canonicals, status, links, JSON-LD, speed."""
     from . import crawler

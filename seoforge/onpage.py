@@ -143,8 +143,8 @@ def audit(url: str | None = None, limit_rows: int = 200) -> dict:
                 (limit_rows,),
             ).fetchall()
         meta_dups = {
-            r["meta_desc"]: c
-            for r, c in conn.execute(
+            desc: c
+            for desc, c in conn.execute(
                 "SELECT meta_desc, COUNT(*) c FROM pages WHERE status=200 AND meta_desc IS NOT NULL AND meta_desc<>'' GROUP BY meta_desc HAVING c>1"
             ).fetchall()
         }
