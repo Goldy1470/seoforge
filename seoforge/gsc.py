@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import base64
+from urllib.parse import quote, urlsplit
 import datetime as _dt
 import json
 from pathlib import Path
@@ -17,6 +17,26 @@ def _date_range(days: int) -> dict:
     end = _dt.date.today() - _dt.timedelta(days=3)
     start = end - _dt.timedelta(days=days)
     return {"startDate": start.isoformat(), "endDate": end.isoformat()}
+
+
+def property_covers_site(property_url: str, site_url: str) -> bool:
+    """Check Google property scope before using it as evidence for a site."""
+    try:
+        site = urlsplit(site_url)
+        host = (site.hostname or "").lower().rstrip(".")
+        if site.scheme not in ("http", "https") or not host:
+            return False
+        if property_url.startswith("sc-domain:"):
+            domain = property_url.removeprefix("sc-domain:").lower().rstrip(".")
+            return bool(domain and (host == domain or host.endswith("." + domain)))
+        prop = urlsplit(property_url)
+        if prop.scheme != site.scheme or prop.netloc.lower() != site.netloc.lower():
+            return False
+        scope = (prop.path or "/").rstrip("/") + "/"
+        path = (site.path or "/").rstrip("/") + "/"
+        return path.startswith(scope)
+    except ValueError:
+        return False
 
 
 def run_oauth_flow() -> str:
@@ -98,7 +118,7 @@ def query(
 
 
 def _quote(prop: str) -> str:
-    return base64.urlsafe_b64encode(prop.encode()).decode()
+    return quote(prop, safe="")
 
 
 def refresh_cache(days: int | None = None) -> int:
@@ -128,7 +148,7 @@ def cache_rows(max_age_hours: int = 24 * 7) -> tuple[list[dict], bool]:
     if fresh:
         import datetime as _d
 
-        age = _d.datetime.now() - _d.datetime.fromisoformat(newest)
+        age = _d.datetime.now(_d.timezone.utc) - _d.datetime.fromisoformat(newest).astimezone(_d.timezone.utc)
         fresh = age <= _d.timedelta(hours=max_age_hours)
     if not fresh:
         try:

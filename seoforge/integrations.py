@@ -344,29 +344,43 @@ def _volume_lookup(queries: list[str], top: int = 3) -> dict:
         return {}
 
 
-def recompute(include_volume: bool = True, persist: bool = True) -> dict:
-    """Blend every source into one scored work queue. This is where integrations pay out."""
-    rows, has_gsc = db_cached_gsc()
+def recompute(include_volume: bool = True, persist: bool = True, *, core_only: bool = False) -> dict:
+    """Blend observations into one queue. Agent runs use crawl and Search Console."""
+    from .gsc import property_covers_site
+
+    source_errors = {}
+    if core_only and settings.gsc_property and not property_covers_site(settings.gsc_property, settings.site_url):
+        rows, has_gsc = [], False
+        source_errors["gsc"] = "property_does_not_cover_site"
+    else:
+        try:
+            rows, has_gsc = db_cached_gsc()
+        except Exception as exc:
+            if not core_only:
+                raise
+            rows, has_gsc = [], False
+            source_errors["gsc"] = type(exc).__name__
     items: list = []
     if has_gsc:
         items += _gsc_striking(rows)
         items += _gsc_lowctr(rows)
         items += _gsc_cannibal(rows)
     from . import onpage, technical
-    source_errors = {}
-    for name, collector in (
-        ("paa", _paa_build_list), ("crawl", _crawl_thin),
-        ("links", _internal_orphans), ("sitemap", _noindex_in_sitemap),
-        ("cwv", _cwv_slow), ("onpage", onpage.opportunities),
-        ("technical", technical.opportunities), ("backlinks", _backlink_directories),
-        ("geo", _ai_visibility_gap),
-    ):
+    collectors = (("onpage", onpage.opportunities), ("technical", technical.opportunities))
+    if not core_only:
+        collectors += (
+            ("paa", _paa_build_list), ("crawl", _crawl_thin),
+            ("links", _internal_orphans), ("sitemap", _noindex_in_sitemap),
+            ("cwv", _cwv_slow), ("backlinks", _backlink_directories),
+            ("geo", _ai_visibility_gap),
+        )
+    for name, collector in collectors:
         try:
             items += collector()
         except (Exception, SystemExit) as exc:
             source_errors[name] = f"{type(exc).__name__}: {str(exc)[:160]}"
 
-    if include_volume:
+    if include_volume and not core_only:
         seed_queries = [i["evidence"].get("query", "") for i in items if i["type"] == "promote_to_top5"]
         seed_queries += [i["evidence"].get("title", "") for i in items if i["type"] == "build_question_page"]
         volmap = _volume_lookup([q for q in seed_queries if q], top=4)

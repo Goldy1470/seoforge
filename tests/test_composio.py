@@ -433,3 +433,24 @@ def test_migration_v12_creates_composio_accounts():
             "link_ref",
             "status",
         } <= cols
+
+
+def test_operator_connector_uses_its_own_active_account(monkeypatch):
+    from seoforge import connectors
+
+    _enabled(monkeypatch)
+    _seed_row(status="ACTIVE", connected_account_id="ca_owner")
+    _seed_row(status="ACTIVE", tenant_id="t_other", link_ref="ref_other",
+              composio_user_id="rankra:t_other", connected_account_id="ca_other")
+    connector = connectors.get_connector("github")
+    assert connector.account["connected_account_id"] == "ca_owner"
+
+
+def test_unbound_tenant_cannot_run_or_deliver_operator_agent():
+    from seoforge import agent, connectors, tenancy
+
+    with tenancy.scoped("t_customer"):
+        assert agent.run(refresh_crawl=True)["error"] == "site_bound_execution_required"
+        assert agent.approve_fix(1)["error"] == "site_bound_delivery_required"
+        with pytest.raises(ValueError, match="site_bound_delivery_required"):
+            connectors.get_connector("github")

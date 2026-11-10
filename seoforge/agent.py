@@ -23,11 +23,13 @@ silently substituted.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
+from urllib.parse import urlsplit
 
-from . import db, integrations, notify, tenants
+from . import db, integrations, notify, tenancy, tenants
 from .config import settings
 
 TRIGGER_KG: tuple = ("schedule", "threshold", "deploy_hook", "manual")
@@ -57,9 +59,11 @@ def run(
     trigger_detail: str = "",
     max_fixes: int | None = None,
     dry_run: bool = False,
+    refresh_crawl: bool = False,
 ) -> dict:
     """Run one agent cycle. Returns a summary dict. Never raises."""
-    started = db.now()
+    if tenancy.current() is not None:
+        return {"status": "blocked", "error": "site_bound_execution_required"}
     run_id = _start_run(trigger, trigger_detail)
     try:
         # plan gate first: a closed plan never runs the loop
@@ -70,12 +74,27 @@ def run(
             result = {"run_id": run_id, "status": "blocked", "reason": gate.get("reason") or gate.get("status")}
             _finish_run(run_id, "failed", {"error": result["reason"]})
             return result
-        effective = max_fixes if max_fixes is not None else default_max_fixes()
+        effective = max(0, max_fixes if max_fixes is not None else default_max_fixes())
         if caps and caps.get("max_fixes") is not None:
             effective = min(effective, caps["max_fixes"])
-        result = _execute(run_id, effective, dry_run)
+        crawl_id = None
+        if refresh_crawl:
+            from . import crawler, site_audit
+
+            crawl = asyncio.run(crawler.crawl_site(settings.site_url))
+            crawl_id = crawl["job_id"]
+            audit = site_audit.build(export=False)
+            if audit["status"] != "measured" or not audit["coverage"]["html_pages"]:
+                result = {"status": "failed", "error": "Crawl produced no usable HTML evidence."}
+                _finish_run(run_id, result["status"], result)
+                return {"run_id": run_id, "crawl_id": crawl_id, **result}
+
+        result = _execute(run_id, effective, dry_run, crawl_id=crawl_id)
         result["run_id"] = run_id
-        _finish_run(run_id, "done" if result.get("status") != "no_work" else "no_work", result)
+        if crawl_id:
+            result["crawl_id"] = crawl_id
+            result["audit_report_id"] = audit["report_id"]
+        _finish_run(run_id, result["status"], result)
         return result
     except Exception as exc:
         err = f"{type(exc).__name__}: {str(exc)[:300]}"
@@ -103,7 +122,7 @@ def pending_fixes() -> list[dict]:
         fix["fix_payload"] = _json_dict(fix.get("fix_payload"))
         fix["evidence"] = _json_dict(fix.get("evidence"))
         fix["diff_before"] = _json_dict(fix.get("diff_before"))
-        fix["diff_after"] = _json_dict(fix.get("diff_after"))
+        fix["diff_after"] = _payload_preview(fix["fix_payload"])
         out.append(fix)
     return out
 
@@ -116,56 +135,96 @@ def approve_fix(fix_id: int, connector: str = "") -> dict:
     Returns the ship result.
     Never deploys without this explicit call.
     """
+    if tenancy.current() is not None:
+        return {"error": "site_bound_delivery_required"}
     with db._conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
             "SELECT * FROM approval_queue WHERE id = ? AND status = 'pending'",
             (fix_id,),
         ).fetchone()
-    if row is None:
-        return {"error": f"fix {fix_id} not found or not pending"}
+        if row is None:
+            return {"error": f"fix {fix_id} not found or not pending"}
 
-    chosen = connector or (row["connector"] or "zip")
-    plan_allowed, plan_reason = _connector_allowed(chosen)
-    if not plan_allowed:
-        return {"error": plan_reason, "plan_connector_fallback": "zip"}
+        chosen = connector or (row["connector"] or "zip")
+        plan_allowed, plan_reason = _connector_allowed(chosen)
+        if not plan_allowed:
+            return {"error": plan_reason, "plan_connector_fallback": "zip"}
 
-    fix = dict(row)
-    fix["fix_payload"] = _json_dict(fix.get("fix_payload"))
-    fix["evidence"] = _json_dict(fix.get("evidence"))
-    fix["diff_before"] = _json_dict(fix.get("diff_before"))
-    fix["diff_after"] = _json_dict(fix.get("diff_after"))
+        fix = dict(row)
+        for field in ("fix_payload", "evidence", "diff_before"):
+            fix[field] = _json_dict(fix[field])
+        fix["diff_after"] = _payload_preview(fix["fix_payload"])
+        if not fix["diff_after"]:
+            return {"error": "This draft has no supported change to approve."}
+        conn.execute(
+            "UPDATE approval_queue SET status='approved', reviewed_at=? WHERE id=?",
+            (db.now(), fix_id),
+        )
 
     result = _ship(fix, chosen)
-
-    shipped = not result.get("error")
+    shipped = result.get("success") is True and not result.get("error")
     with db._conn() as conn:
         conn.execute(
-            "UPDATE approval_queue SET status=?, reviewed_at=?, shipped_at=?, ship_result=? WHERE id=?",
-            (
-                "shipped" if shipped else "failed",
-                db.now(),
-                db.now(),
-                json.dumps(result, default=str),
-                fix_id,
-            ),
+            "UPDATE approval_queue SET status=?, shipped_at=?, ship_result=? WHERE id=?",
+            ("shipped" if shipped else "failed", db.now() if shipped else None,
+             json.dumps(result, default=str), fix_id),
         )
     return result
 
 
-def skip_fix(fix_id: int, reason: str = "") -> dict:
+_PAYLOAD_FIELDS = {
+    "meta_patch": ("title", "meta_description"),
+    "canonical_patch": ("canonical",),
+    "schema_inject": ("jsonld",),
+    "content_brief": ("query", "actions"),
+}
+
+
+def _payload_preview(payload: dict) -> dict:
+    return {key: payload[key] for key in _PAYLOAD_FIELDS.get(payload.get("type"), ())
+            if payload.get(key)}
+
+
+def edit_fix(fix_id: int, changes: dict) -> dict:
+    """Update the payload used by both the review screen and delivery."""
     with db._conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
-            "SELECT id, status FROM approval_queue WHERE id = ?", (fix_id,)
+            "SELECT fix_payload FROM approval_queue WHERE id=? AND status='pending'",
+            (fix_id,),
         ).fetchone()
         if row is None:
-            return {"error": f"fix {fix_id} not found"}
-        if row["status"] != "pending":
-            return {"error": f"fix {fix_id} is {row['status']}, only pending fixes can be skipped"}
+            return {"error": "Fix not found or no longer pending."}
+        payload = _json_dict(row["fix_payload"])
+        fields = _PAYLOAD_FIELDS.get(payload.get("type"), ())
+        if not changes or any(key not in fields for key in changes):
+            return {"error": "Only fields supported by this fix can be edited."}
+        for key, value in changes.items():
+            if key == "actions":
+                valid = isinstance(value, list) and bool(value) and all(
+                    isinstance(item, str) and item.strip() for item in value
+                )
+            else:
+                valid = isinstance(value, str) and bool(value.strip())
+            if not valid:
+                return {"error": f"Invalid value for {key}."}
+        payload.update(changes)
         conn.execute(
-            "UPDATE approval_queue SET status='skipped', reviewed_at=?, ship_result=? WHERE id=?",
-            (db.now(), json.dumps({"reason": reason}), fix_id),
+            "UPDATE approval_queue SET fix_payload=?, diff_after=? WHERE id=?",
+            (json.dumps(payload), json.dumps(_payload_preview(payload)), fix_id),
         )
-    return {"skipped": fix_id}
+    return {"edited": fix_id}
+
+
+def skip_fix(fix_id: int, reason: str = "") -> dict:
+    with db._conn() as conn:
+        changed = conn.execute(
+            "UPDATE approval_queue SET status='skipped', reviewed_at=?, ship_result=?"
+            " WHERE id=? AND status='pending'",
+            (db.now(), json.dumps({"reason": reason}), fix_id),
+        ).rowcount
+    return {"skipped": fix_id} if changed else {"error": f"fix {fix_id} not found or not pending"}
 
 
 def run_history(limit: int = 10) -> list[dict]:
@@ -182,25 +241,41 @@ def run_history(limit: int = 10) -> list[dict]:
 # ─────────────────────────────────────────── internal pipeline
 
 
-def _execute(run_id: int, max_fixes: int, dry_run: bool) -> dict:
+def _execute(run_id: int, max_fixes: int, dry_run: bool, *, crawl_id: str | None = None) -> dict:
     # 1. SENSE
-    opps_result = integrations.recompute(persist=True)
-    all_opps = (opps_result.get("top") or [])[: max_fixes * 3]  # pull more, filter to best
+    opps_result = integrations.recompute(persist=True, core_only=True)
+    all_opps = opps_result.get("top") or []
+    if opps_result.get("status") == "incomplete" and not all_opps:
+        return {"status": "failed", "error": "Opportunity refresh returned incomplete evidence."}
 
-    if not all_opps:
+    if not all_opps or max_fixes == 0:
         _update_run(run_id, opportunities_found=0, fixes_staged=0)
         return {"run_id": run_id, "status": "no_work", "reason": "queue empty"}
 
     # 2. DECIDE - sort by impact/effort, deduplicate by target_url
-    seen_urls: set[str] = set()
+    with db._conn() as conn:
+        pending = conn.execute(
+            "SELECT target_url, opp_type FROM approval_queue WHERE status IN ('pending', 'approved')"
+        ).fetchall()
+        observed = None
+        if crawl_id:
+            observed = {row["url"] for row in conn.execute(
+                "SELECT url FROM pages WHERE job_id=? AND status=200 AND title IS NOT NULL"
+                " AND (final_url IS NULL OR final_url=url)"
+                " AND LOWER(COALESCE(meta_robots, '')) NOT LIKE '%noindex%'",
+                (crawl_id,),
+            )}
+    seen_urls = {_page_url_for(row["opp_type"], row["target_url"]) for row in pending}
     picked: list[dict] = []
     for opp in sorted(
-        all_opps,
+        (_draft_candidate(item) for item in all_opps),
         key=lambda o: (o.get("impact") or 0) / max(o.get("effort") or 1, 0.1),
         reverse=True,
     ):
-        url = opp.get("target") or ""
-        if url and url not in seen_urls:
+        if opp.get("type") not in FIXABLE_OPP_TYPES:
+            continue
+        url = _page_url_for(opp["type"], opp.get("target") or "")
+        if url and url not in seen_urls and (observed is None or url in observed):
             seen_urls.add(url)
             picked.append(opp)
         if len(picked) >= max_fixes:
@@ -208,31 +283,36 @@ def _execute(run_id: int, max_fixes: int, dry_run: bool) -> dict:
 
     _update_run(run_id, opportunities_found=len(all_opps))
 
+    if not picked:
+        return {"status": "no_work", "reason": "No new draftable opportunities.",
+                "opportunities_found": len(all_opps), "fixes_staged": 0}
+
     # 3. DRAFT + 4. STAGE
-    staged = 0
+    drafted = []
     errors: list[str] = []
     for opp in picked:
         try:
             fix = _generate_fix(opp)
             if not fix:
                 continue
-            if not dry_run:
-                _stage_fix(run_id, opp, fix)
-            staged += 1
+            if dry_run or _stage_fix(run_id, opp, fix) is not None:
+                drafted.append(opp)
         except Exception as exc:
             # one bad fix must not stop the rest
             errors.append(f"{opp.get('type')}: {type(exc).__name__}: {str(exc)[:120]}")
 
-    _update_run(run_id, fixes_staged=staged)
+    staged = len(drafted)
+    _update_run(run_id, fixes_staged=0 if dry_run else staged)
 
     # 5. NOTIFY
     lines = [f"{settings.site_url} | agent run ({staged} fixes staged for approval)"]
-    for opp in picked[:staged]:
+    for opp in drafted:
         lines.append(f"  · {opp.get('type')} on {opp.get('target', '?')} (impact {opp.get('impact', 0):.1f})")
     for err in errors:
         lines.append(f"  ! {err}")
     try:
-        notify.send("Rankra: fixes ready to review", lines)
+        if staged and not dry_run:
+            notify.send("Rankra: fixes ready to review", lines)
     except Exception:
         pass  # notification failure must not fail the run
 
@@ -242,10 +322,22 @@ def _execute(run_id: int, max_fixes: int, dry_run: bool) -> dict:
         "opportunities_found": len(all_opps),
         "fixes_staged": staged,
         "dry_run": dry_run,
+        "source_errors": opps_result.get("source_errors", {}),
     }
     if errors:
         result["fix_errors"] = errors
     return result
+
+
+def _draft_candidate(opp: dict) -> dict:
+    """Reuse the metadata draft flow for crawl findings as well as GSC findings."""
+    if opp.get("type") != "fix_onpage":
+        return opp
+    field, _, url = (opp.get("target") or "").partition("|")
+    if field not in ("title", "meta") or not url:
+        return opp
+    return {**opp, "type": "fix_title_meta", "target": url,
+            "evidence": {**(opp.get("evidence") or {}), "metadata_field": field}}
 
 
 def _generate_fix(opp: dict) -> dict | None:
@@ -283,12 +375,32 @@ def _generate_fix(opp: dict) -> dict | None:
     if not parsed:
         return None
 
+    payload = parsed["payload"]
+    page_url = _page_url_for(opp_type, target)
+    address = urlsplit(page_url)
+    site = urlsplit(settings.site_url)
+    if address.scheme not in ("http", "https") or not address.hostname or address.hostname.removeprefix("www.") != (site.hostname or "").removeprefix("www."):
+        return None
+    if not isinstance(payload, dict) or not isinstance(payload.get("type"), str):
+        return None
+    preview = _payload_preview(payload)
+    expected = {"fix_title_meta": "meta_patch", "add_schema": "schema_inject",
+                "fix_canonical": "canonical_patch", "promote_to_top5": "content_brief"}
+    if not preview or payload["type"] != expected[opp_type]:
+        return None
+    field = evidence.get("metadata_field")
+    if field in ("title", "meta"):
+        key = "title" if field == "title" else "meta_description"
+        if key not in preview:
+            return None
+        preview = {key: preview[key]}
     return {
-        "description": parsed.get("description", ""),
-        "payload": parsed.get("payload") or {},
-        "diff_before": parsed.get("diff_before") or {},
-        "diff_after": parsed.get("diff_after") or {},
-        "connector": parsed.get("connector") or "zip",
+        "description": parsed["description"],
+        "payload": {"type": payload["type"], "url": page_url, **preview},
+        "diff_before": {key: existing.get("meta_desc" if key == "meta_description" else key)
+                        for key in preview if key not in ("query", "actions")},
+        "diff_after": preview,
+        "connector": "zip",
     }
 
 
@@ -315,8 +427,9 @@ RULES:
     prompts = {
         "fix_title_meta": base + """
 Task: Rewrite the title tag and meta description for this page.
-- Title: 50-60 chars, lead with the primary keyword from evidence['query']
-- Meta: 140-155 chars, include a clear value proposition and CTA
+- Use the Search Console query if present. Otherwise use the page's observed purpose.
+- If evidence names a metadata_field, change only that field.
+- Describe the page accurately. Do not add unverified promises.
 Output JSON:
 {
   "description": "one line summary of what changes",
@@ -487,7 +600,7 @@ def _fetch_page_snapshot(url: str) -> dict:
     so, instead of inventing current content."""
     with db._conn() as conn:
         row = conn.execute(
-            "SELECT url, title, meta_desc, canonical, jsonld, h1 FROM pages"
+            "SELECT url, title, meta_desc, canonical, jsonld, h1, first_text FROM pages"
             " WHERE url = ? OR final_url = ? ORDER BY harvested_at DESC LIMIT 1",
             (url, url),
         ).fetchone()
@@ -502,9 +615,16 @@ def _fetch_page_snapshot(url: str) -> dict:
     return {"snapshot_state": "not_crawled", "url": url}
 
 
-def _stage_fix(run_id: int, opp: dict, fix: dict) -> int:
+def _stage_fix(run_id: int, opp: dict, fix: dict) -> int | None:
     """Write a draft fix to the approval_queue (status pending). Returns the new row ID."""
     with db._conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        page_url = fix["payload"]["url"]
+        if conn.execute(
+            "SELECT 1 FROM approval_queue WHERE target_url=? AND status IN ('pending', 'approved')",
+            (page_url,),
+        ).fetchone():
+            return None
         cur = conn.execute(
             """INSERT INTO approval_queue
                (run_id, opp_type, target_url, impact, effort, evidence,
@@ -513,7 +633,7 @@ def _stage_fix(run_id: int, opp: dict, fix: dict) -> int:
             (
                 run_id,
                 opp.get("type", ""),
-                opp.get("target", ""),
+                page_url,
                 opp.get("impact"),
                 opp.get("effort"),
                 json.dumps(opp.get("evidence", {}), default=str),

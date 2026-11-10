@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import zipfile
+from uuid import uuid4
 from pathlib import Path
 
 from ..config import settings
@@ -31,7 +32,7 @@ class ZipBundleConnector(BaseConnector):
         payload = self._payload(fix)
         stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
         slug = str(fix.get("opp_type") or "fix").lower()
-        zip_path = out_dir / f"fix_{slug}_{stamp}.zip"
+        zip_path = out_dir / f"fix_{slug}_{stamp}_{uuid4().hex[:12]}.zip"
 
         evidence = fix.get("evidence") or {}
         diff_before = fix.get("diff_before") or {}

@@ -14,6 +14,9 @@ def isolated_db(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "db_path", str(tmp_path / "tests.db"))
     monkeypatch.setattr(settings, "directory_db", str(tmp_path / "directory.db"))
     monkeypatch.setattr(settings, "exports_dir", str(tmp_path / "exports"))
+    # Pin the agent's site identity to the documented default so the suite
+    # never depends on the developer's real .env (SEOFORGE_SITE_URL).
+    monkeypatch.setattr(settings, "site_url", "https://example.com")
     yield settings
 
 

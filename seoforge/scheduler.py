@@ -24,9 +24,15 @@ DEFAULT_JOBS = [
 ]
 
 
-def ensure_defaults() -> None:
+PILOT_JOBS = [
+    {"name": "pilot_weekly_crawl", "kind": "pilot_agent", "interval_hours": 24 * 7},
+    {"name": "pilot_search_monitor", "kind": "pilot_monitor", "interval_hours": 24},
+]
+
+
+def ensure_defaults(*, pilot: bool = False) -> None:
     with db._conn() as conn:
-        for job in DEFAULT_JOBS:
+        for job in PILOT_JOBS if pilot else DEFAULT_JOBS:
             conn.execute(
                 """INSERT INTO schedule(name,kind,interval_hours,enabled,params)
                    VALUES (?,?,?,?,?)
@@ -97,7 +103,13 @@ def run_job(job: dict) -> dict:
         elif kind == "agent":
             from . import agent
 
-            result = agent.run(trigger="schedule")
+            result = agent.run(trigger="schedule", refresh_crawl=True)
+        elif kind == "pilot_agent":
+            from . import agent
+
+            result = agent.run(trigger="schedule", max_fixes=1, refresh_crawl=True)
+        elif kind == "pilot_monitor":
+            result = monitor_search()
         elif kind == "serp_refresh":
             from . import serp_scraper
 
@@ -130,19 +142,21 @@ def run_job(job: dict) -> dict:
     return {"name": job["name"], "status": status, "result": keys if kind != "delta" else result.get("delta_count", result)}
 
 
-def tick(only_due: bool = True) -> list[dict]:
-    ensure_defaults()
+def tick(only_due: bool = True, *, pilot: bool = False) -> list[dict]:
+    ensure_defaults(pilot=pilot)
     jobs = due() if only_due else list_schedule()
+    pilot_names = {job["name"] for job in PILOT_JOBS}
+    jobs = [job for job in jobs if (job["name"] in pilot_names) == pilot]
     if not jobs:
         return [{"name": "(none due)", "status": "idle"}]
     return [run_job(j) for j in jobs]
 
 
-def daemon(poll_seconds: int = 300) -> None:
+def daemon(poll_seconds: int = 300, *, pilot: bool = False) -> None:
     print(f"schedule loop started ({settings.site_url}); ctrl+c to stop", flush=True)
     while True:
         try:
-            for r in tick(only_due=True):
+            for r in tick(only_due=True, pilot=pilot):
                 print(f"[{time.strftime('%H:%M:%S')}] {r['name']}: {r['status']}", flush=True)
         except KeyboardInterrupt:
             sys.exit(0)
@@ -152,28 +166,10 @@ def daemon(poll_seconds: int = 300) -> None:
 
 
 def gsc_window(dims: list[str], start: str, end: str) -> list[dict]:
-    """Arbitrary date-window Search Console query."""
-    from urllib.parse import urljoin
-
-    import httpx as _hx
-
+    """Read an explicit monitoring window through the Search Console adapter."""
     from . import gsc
 
-    body = {
-        "startDate": start,
-        "endDate": end,
-        "dimensions": dims,
-        "rowLimit": 25000,
-        "dataState": "all",
-    }
-    r = _hx.post(
-        f"{gsc.API}/webmasters/v3/sites/{gsc._quote(settings.gsc_property)}/searchAnalytics/query",
-        headers={"Authorization": f"Bearer {gsc._access_token()}"},
-        json=body,
-        timeout=90,
-    )
-    r.raise_for_status()
-    return r.json().get("rows", [])
+    return gsc.query(dims, extra={"startDate": start, "endDate": end})
 
 
 def _gsc_delta(recent_days: int = 2, baseline_days: int = 7) -> list[dict]:
@@ -184,7 +180,7 @@ def _gsc_delta(recent_days: int = 2, baseline_days: int = 7) -> list[dict]:
     recent_start = (today - dt.timedelta(days=recent_days + 2)).isoformat()
     recent_end = (today - dt.timedelta(days=3)).isoformat()
     baseline_end = (today - dt.timedelta(days=3 + recent_days)).isoformat()
-    baseline_start = (today - dt.timedelta(days=3 + recent_days + baseline_days)).isoformat()
+    baseline_start = (today - dt.timedelta(days=2 + recent_days + baseline_days)).isoformat()
     rec = {(r["keys"][0], r["keys"][1]): r for r in gsc_window(["query", "page"], recent_start, recent_end)}
     base = {(r["keys"][0], r["keys"][1]): r for r in gsc_window(["query", "page"], baseline_start, baseline_end)}
     movers = []
@@ -192,7 +188,9 @@ def _gsc_delta(recent_days: int = 2, baseline_days: int = 7) -> list[dict]:
         b = base.get(key)
         if not b:
             continue
-        click_delta = round((r["clicks"] - b["clicks"]) / max(b["clicks"], 1) * 100) if b["clicks"] else 0
+        recent_rate = r["clicks"] / recent_days
+        baseline_rate = b["clicks"] / baseline_days
+        click_delta = round((recent_rate / baseline_rate - 1) * 100) if baseline_rate else 0
         pos_delta = round(b["position"] - r["position"], 1)
         if abs(click_delta) >= 40 and max(r["impressions"], b["impressions"]) >= 50:
             movers.append(
@@ -203,7 +201,7 @@ def _gsc_delta(recent_days: int = 2, baseline_days: int = 7) -> list[dict]:
                     "clicks_baseline": b["clicks"],
                     "click_delta_pct": click_delta,
                     "position_delta": pos_delta,
-                    "signal": "gain" if (click_delta > 0 or pos_delta > 0) else "loss",
+                    "signal": "gain" if click_delta > 0 else "loss",
                 }
             )
     return sorted(movers, key=lambda m: -abs(m["click_delta_pct"]))
@@ -218,6 +216,20 @@ def notify_lines_from_delta(rows: list[dict]) -> list[str]:
             f'-> {m["page"]}'
         )
     return lines
+
+
+def monitor_search() -> dict:
+    """Read and save Search Console movers without triggering any draft or paid research."""
+    from .gsc import property_covers_site
+
+    if not settings.gsc_property:
+        return {"status": "not_configured", "reason": "Search Console property is not connected"}
+    if not property_covers_site(settings.gsc_property, settings.site_url):
+        return {"status": "failed", "error": "Search Console property does not cover the configured site"}
+    movers = _gsc_delta()
+    result = {"site": settings.site_url, "mover_count": len(movers), "movers": movers[:20]}
+    result["report_id"] = db.save_report("pilot_search_monitor", result)
+    return result
 
 
 def nightly_delta() -> dict:

@@ -79,6 +79,12 @@ Built from and alongside: **OpenSEO**, Ansvisor-style bot/rubric patterns, **Ser
 
 ---
 
+## Pilot agent loop (site-bound execution)
+
+The agent no longer drafts blind. `agent.run(refresh_crawl=True)` (one crawl), audit, `integrations.recompute(core_only=True)` in the agent path — opportunities may only come from evidence of *this* site: URL hosts must match `settings.site_url`, payloads are whitelisted (`meta_patch`, `schema_inject`, `canonical_patch`, `content_brief`) with `diff_after` derived from a payload preview rather than free LLM output, and candidates verified as crawl-observed 200 pages before staging. `_stage_fix` deduplicates against pending/approved queue rows. Delivery: `approve_fix` requires a non-empty draft preview, marks `approved` before shipping, records the ship result, and the console "Approve & Export" flow serves the ZIP through `/console/agent/export/{fix_id}`. Tenant-scoped contexts are execution-blocked (`site_bound_execution_required` / `site_bound_delivery_required`) until a site binding exists — operator mode runs with their own Composio accounts (explicit `tenants.DEFAULT_TENANT_ID` lookups). Pilot cadence: `scheduler --pilot` runs only `pilot_weekly_crawl` (agent, `max_fixes=1`, crawl-refreshed) plus `pilot_search_monitor` (GSC movers report, gated by `gsc.property_covers_site`, constant daily rates on the click delta). AI Search stays a first-class surface: `/console/ai-search` separates recorded answer samples (mentions/citations per platform) from technical readiness reports. The offline suite pins `settings.site_url` to the documented default in `tests/conftest.py` so machine `.env` values never leak into tests.
+
+---
+
 ## One-line pitch
 
 **Rankra is an agent-connectable SEO execution engine that replaces a fragmented $492/mo tool stack with one queue, real data sources, and shipped fixes—Monitor for teams that apply changes, Agent for autonomous ops when that tier is ready.**

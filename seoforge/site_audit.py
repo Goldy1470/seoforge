@@ -141,10 +141,13 @@ def build(persist: bool = True, export: bool = True) -> dict:
         old = {f["id"]: f for f in previous.get("findings", [])}
         current = {f["id"]: f for f in findings}
         missing = old.keys() - current.keys()
+        rechecked = {p["url"] for p in pages if p["status"] == 200 and p["title"] is not None}
+        if crawl_scope.get("status") == "partial":
+            rechecked.clear()
         delta = {"status": "compared", "baseline_crawl_id": previous.get("crawl_id"),
                  "added": sorted(current.keys() - old.keys()), "persistent": sorted(current.keys() & old.keys()),
-                 "resolved": sorted(key for key in missing if old[key]["url"] in by_url),
-                 "not_rechecked": sorted(key for key in missing if old[key]["url"] not in by_url)}
+                 "resolved": sorted(key for key in missing if old[key]["url"] in rechecked),
+                 "not_rechecked": sorted(key for key in missing if old[key]["url"] not in rechecked)}
     summary = _json(job["summary"], {})
     report = {"report_version": 1, "site": settings.site_url, "crawl_id": job["id"],
               "observed_at": job["finished_at"], "generated_at": db.now(), "status": "partial" if crawl_scope.get("status") == "partial" else "measured",

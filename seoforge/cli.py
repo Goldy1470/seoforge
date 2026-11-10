@@ -173,6 +173,7 @@ def main():
     sp = sub.add_parser("schedule")
     sp.add_argument("--all", action="store_true")
     sp.add_argument("--daemon", nargs="?", const=300, type=int)
+    sp.add_argument("--pilot", action="store_true", help="Run only the weekly agent and daily Search Console monitor")
     sub.add_parser("schedule-status")
     sub.add_parser("serve")
     sub.add_parser("mcp")
@@ -423,9 +424,9 @@ def main():
         _out(integrations.recompute(), full=True)
     elif cmd == "schedule":
         from . import scheduler
-        _out(scheduler.tick(not args.all))
+        _out(scheduler.tick(not args.all, pilot=args.pilot))
         if args.daemon:
-            scheduler.daemon(args.daemon)
+            scheduler.daemon(args.daemon, pilot=args.pilot)
     elif cmd == "schedule-status":
         from . import scheduler
         _out(scheduler.list_schedule())

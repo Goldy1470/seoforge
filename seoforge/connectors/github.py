@@ -61,6 +61,8 @@ class GitHubConnector(BaseConnector):
         new_content, applied, patch_error = self._apply_patch(current["content"], payload, fix)
         if patch_error:
             return {"error": f"patch_failed: {patch_error}", "file_path": file_path}
+        if new_content == current["content"]:
+            return {"error": "patch_has_no_changes", "file_path": file_path}
 
         branch = f"rankra/fix-{self._slug(fix, file_path)}-{dt.datetime.now().strftime('%Y%m%d%H%M%S')}"
         ref = self._create_branch(token, repo, base_branch, branch)
@@ -353,6 +355,8 @@ _Impact {fix.get("impact")}/effort {fix.get("effort")} from the Rankra queue. Re
                 return "", [], f"unsupported payload type for git patch: {ptype or '?'}"
         except Exception as exc:
             return "", [], f"{type(exc).__name__}: {exc}"
+        if not applied:
+            return "", [], "no matching HTML field or head found"
         return content, applied, None
 
     @staticmethod

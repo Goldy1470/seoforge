@@ -103,8 +103,11 @@ class WordPressConnector(BaseConnector):
             if r["status_code"] != 200:
                 return {"error": f"wp_api_{r['status_code']}: {r['text'][:200]}"}
             rows = r["json"] or []
-            if rows:
-                return {"kind": kind, "id": rows[0]["id"], "link": rows[0].get("link")}
+            wanted = target_url.rstrip("/")
+            for row in rows:
+                link = row.get("link") or ""
+                if link.rstrip("/") == wanted:
+                    return {"kind": kind, "id": row["id"], "link": link}
         return {"error": "post_not_found_for_url", "target_url": target_url}
 
     def _apply_meta_patch(self, post: dict, payload: dict) -> dict:

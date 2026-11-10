@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, JSONResponse, FileResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, FileResponse, RedirectResponse, Response
 
 import re
 
@@ -911,6 +911,71 @@ table.dark-table td {
 """
 
 
+@app.get("/console/ai-search", response_class=HTMLResponse)
+def ai_search_console():
+    """Show observed answer samples separately from technical readiness."""
+    from html import escape
+
+    with db._conn() as conn:
+        observations = conn.execute(
+            """SELECT r.platform, COUNT(*) AS samples,
+                      SUM(CASE WHEN r.mention_count > 0 THEN 1 ELSE 0 END) AS mentioned,
+                      SUM(CASE WHEN r.citation_count > 0 THEN 1 ELSE 0 END) AS cited,
+                      MAX(r.at) AS last_sample
+               FROM prompt_results r JOIN prompts p ON p.id = r.prompt_id
+               WHERE p.is_active = 1
+               GROUP BY r.platform ORDER BY r.platform"""
+        ).fetchall()
+        reports = conn.execute(
+            """SELECT id, kind, created_at FROM reports
+               WHERE site=? AND kind IN ('rubric_audit', 'aeo_funnel', 'geo_ai_readiness')
+               ORDER BY id DESC LIMIT 10""",
+            (settings.site_url,),
+        ).fetchall()
+
+    rows = "".join(
+        f"<tr><td>{escape(str(row['platform']))}</td><td>{row['samples']}</td>"
+        f"<td>{row['mentioned']}</td><td>{row['cited']}</td>"
+        f"<td>{escape(str(row['last_sample']))}</td></tr>"
+        for row in observations
+    ) or "<tr><td colspan='5'>No answer samples recorded yet.</td></tr>"
+    labels = {"rubric_audit": "Page readiness rubric", "aeo_funnel": "AI Search funnel",
+              "geo_ai_readiness": "Crawl and access checks"}
+    links = "".join(
+        f"<li><a href='/reports/{row['id']}'>{labels[row['kind']]}</a> "
+        f"· {escape(str(row['created_at']))}</li>"
+        for row in reports
+    ) or "<li>No readiness reports saved for this site yet.</li>"
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Search — Rankra</title>{DESIGN_SYSTEM_HEAD}</head>
+<body>
+  <header class="site-header"><div class="container nav-wrap">
+    <a class="brand" href="/console">Rankra</a>
+    <div class="nav-links"><a href="/console">Console</a> <a href="/console/agent">Agent</a></div>
+  </div></header>
+  <main class="container" style="padding:32px 0 64px">
+    <h1>AI Search</h1>
+    <section class="white-panel" style="margin-top:20px">
+      <h2>Recorded answers</h2>
+      <p>These counts come from saved answer samples in this workspace.
+         A sample can mention the brand without linking to its site.</p>
+      <table class="dp-table">
+        <thead><tr><th>Platform</th><th>Samples</th><th>Mentioned</th><th>Cited</th><th>Last sample</th></tr></thead>
+        <tbody>{rows}</tbody>
+      </table>
+    </section>
+    <section class="white-panel" style="margin-top:20px">
+      <h2>Technical readiness</h2>
+      <p>Saved checks for {escape(settings.site_url)}. These check page structure and crawler access.
+         Actual mentions and citations are counted in the samples above.</p>
+      <ul>{links}</ul>
+    </section>
+  </main>
+</body></html>"""
+
+
 @app.get("/console", response_class=HTMLResponse)
 def index():
     with db._conn() as conn:
@@ -1089,6 +1154,7 @@ def index():
       <div class="nav-links">
         <a href="/" class="nav-link">Website</a>
         <a href="/console/agent" class="nav-link">Agent</a>
+        <a href="/console/ai-search" class="nav-link">AI Search</a>
         <a href="/scan" class="nav-link">Free Scanner</a>
         <a href="/leads" class="nav-link">Leads</a>
         <a href="/export/bundle" class="btn btn-primary" style="font-size:13px;padding:6px 14px">Get Fix Bundle</a>
@@ -2072,6 +2138,7 @@ def agent_console():
       <div class="nav-links">
         <a href="/console" class="nav-link">Console</a>
         <a href="/console/connections" class="nav-link">Connections</a>
+        <a href="/console/ai-search" class="nav-link">AI Search</a>
         <a href="/onboarding" class="nav-link">Setup</a>
         <a href="/export/bundle" class="btn btn-secondary" style="font-size:13px;padding:6px 14px">Fix Bundle</a>
       </div>
@@ -2087,7 +2154,7 @@ def agent_console():
             The agent drafts fixes; nothing ships until a human approves here. {_settings.site_url}
           </p>
         </div>
-        <form method="post" action="/console/agent/run"><button class="btn btn-primary">🤖 Run Agent Now</button></form>
+        <form method="post" action="/console/agent/run"><button class="btn btn-primary">🤖 Crawl &amp; Prepare Fixes</button></form>
       </div>
       <div class="strip">{strip_els}</div>
     </section>
@@ -2109,9 +2176,10 @@ def agent_console():
 <script>
 function toggleEdit(id) {{
   var box = document.getElementById('edit-' + id);
-  box.style.display = box.style.display === 'none' ? 'block' : 'none';
+  var show = box.style.display !== 'block';
+  box.style.display = show ? 'block' : 'none';
   var acts = document.getElementById('acts-' + id);
-  if (acts) acts.style.display = acts.style.display === 'none' ? 'block' : 'none';
+  if (acts) acts.style.display = show ? 'block' : 'none';
 }}
 </script>
 </body>
@@ -2393,7 +2461,8 @@ def _pending_fix_card(f: dict) -> str:
   </form>
   <div style="display:flex;gap:8px;margin-top:12px">
     <form method="post" action="/console/agent/approve/{f['id']}" style="display:inline">
-      <button class="btn btn-success btn-sm">✅ Approve &amp; Ship</button>
+      <input type="hidden" name="download" value="true">
+      <button class="btn btn-success btn-sm">✅ Approve &amp; Export</button>
     </form>
     <form method="post" action="/console/agent/skip/{f['id']}" style="display:inline">
       <button class="btn btn-secondary btn-sm">❌ Skip</button>
@@ -2427,17 +2496,41 @@ def agent_run_now():
     from . import agent
 
     try:
-        result = agent.run(trigger="manual")
+        result = agent.run(trigger="manual", refresh_crawl=True)
         return JSONResponse({"ok": True, "result": _clip(result)})
     except Exception as exc:
         return JSONResponse({"ok": False, "error": str(exc)}, 500)
 
 
 @app.post("/console/agent/approve/{fix_id}")
-def agent_approve(fix_id: int):
+def agent_approve(fix_id: int, download: bool = Form(False)):
     from . import agent
 
-    return JSONResponse(_clip(agent.approve_fix(fix_id)))
+    result = agent.approve_fix(fix_id)
+    if result.get("success") and result.get("connector") == "zip":
+        download_url = f"/console/agent/export/{fix_id}"
+        if download:
+            return RedirectResponse(download_url, status_code=303)
+        return JSONResponse({"success": True, "connector": "zip", "download_url": download_url})
+    return JSONResponse(_clip(result), status_code=400 if result.get("error") else 200)
+
+
+@app.get("/console/agent/export/{fix_id}")
+def agent_export(fix_id: int):
+    with db._conn() as conn:
+        row = conn.execute(
+            "SELECT ship_result FROM approval_queue WHERE id=? AND status='shipped'",
+            (fix_id,),
+        ).fetchone()
+    result = json.loads(row["ship_result"] or "{}") if row else {}
+    if result.get("connector") == "zip" and result.get("zip_path"):
+        from .config import settings
+
+        root = (Path(settings.exports_dir) / "agent_fixes").resolve()
+        path = Path(result["zip_path"]).resolve()
+        if path.parent == root and path.suffix == ".zip" and path.is_file():
+            return FileResponse(path, filename=path.name, media_type="application/zip")
+    return JSONResponse({"error": "Export not found"}, status_code=404)
 
 
 @app.post("/console/agent/skip/{fix_id}")
@@ -2460,14 +2553,8 @@ def agent_edit(fix_id: int, diff_after: str = Form("")):
     except (TypeError, ValueError):
         return JSONResponse({"error": "diff_after must be valid JSON"}, 400)
 
-    with db._conn() as conn:
-        row = conn.execute("SELECT status FROM approval_queue WHERE id=?", (fix_id,)).fetchone()
-        if row is None:
-            return JSONResponse({"error": "not found"}, 404)
-        if row["status"] != "pending":
-            return JSONResponse({"error": f"fix is {row['status']}"}, 400)
-        conn.execute("UPDATE approval_queue SET diff_after=? WHERE id=?", (json.dumps(parsed), fix_id))
-    return JSONResponse({"ok": True, "edited": fix_id})
+    result = agent.edit_fix(fix_id, parsed)
+    return JSONResponse({"ok": "error" not in result, **result}, 400 if "error" in result else 200)
 
 
 @app.get("/console/agent/runs")
