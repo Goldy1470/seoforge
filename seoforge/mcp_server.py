@@ -26,6 +26,13 @@ def keyword_research_report(seed: str, location: int = 2840, language: str = "en
 
 
 @mcp.tool()
+def treg_research(keyword: str, ai_volume: bool = False) -> dict:
+    """One capped US English research call with receipt and CSV/JSON exports."""
+    from . import treg
+    return treg.research(keyword, ai_volume=ai_volume)
+
+
+@mcp.tool()
 def competitor_domain_gap(own_domain: str, competitor_domain: str, location: int = 2840, language: str = "en", limit: int = 100) -> dict:
     """Paid provider request: organic keywords present for a competitor and absent in the provider's own-domain dataset."""
     from . import research_reports

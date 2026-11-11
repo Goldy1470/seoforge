@@ -546,6 +546,19 @@ CREATE INDEX IF NOT EXISTS idx_composio_toolkit ON composio_accounts(toolkit, st
     )
 
 
+def _v13_gsc_cache_scope(conn):
+    conn.executescript("""
+CREATE TABLE IF NOT EXISTS gsc_cache_scope (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  property_url TEXT NOT NULL,
+  site_url TEXT NOT NULL,
+  pulled_at TEXT
+);
+""")
+    # Historical cache rows have no property provenance and must be fetched again.
+    conn.execute("DELETE FROM gsc_cache")
+
+
 MIGRATIONS: list = [
     (1, "initial schema (pages + crawl engine tables)", _v1_initial_schema),
     (2, "ai_bot_ranges cache for AI-operator published IP ranges", _v2_ai_bot_ranges),
@@ -559,6 +572,7 @@ MIGRATIONS: list = [
     (10, "rankra agent: agent_runs, the approval queue of staged fixes, agent memory", _v10_agent_tables),
     (11, "rankra billing: checkout intents and webhook idempotency for Dodo Payments", _v11_billing_dodo),
     (12, "rankra integrations: composio managed-auth connected accounts per tenant and toolkit", _v12_composio_accounts),
+    (13, "Search Console cache property and site provenance", _v13_gsc_cache_scope),
 ]
 
 

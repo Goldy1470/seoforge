@@ -53,6 +53,9 @@ def main():
     sp.add_argument("seed")
     sp.add_argument("--location", type=int, default=2840)
     sp.add_argument("--language", default="en")
+    sp = sub.add_parser("treg-research")
+    sp.add_argument("keyword")
+    sp.add_argument("--ai-volume", action="store_true", help="Read AI keyword demand instead of Google results")
     sp = sub.add_parser("domain-gap")
     sp.add_argument("own_domain")
     sp.add_argument("competitor_domain")
@@ -338,6 +341,9 @@ def main():
     elif cmd == "keyword-report":
         from . import research_reports
         _out(asyncio.run(research_reports.keyword_report(args.seed, args.location, args.language)), full=True)
+    elif cmd == "treg-research":
+        from . import treg
+        _out(treg.research(args.keyword, ai_volume=args.ai_volume), full=True)
     elif cmd == "domain-gap":
         from . import research_reports
         _out(asyncio.run(research_reports.domain_gap(args.own_domain, args.competitor_domain, args.location, args.language, args.limit)), full=True)

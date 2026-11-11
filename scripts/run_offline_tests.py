@@ -6,7 +6,7 @@ from pathlib import Path
 for key in ('DATAFORSEO_LOGIN', 'DATAFORSEO_PASSWORD', 'OPENAI_API_KEY',
             'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'SLACK_WEBHOOK_URL',
             'OPENSEO_API_KEY', 'SERPDEV_API_KEY', 'SEOFORGE_SERP_TRACKER_API_KEY',
-            'SEOFORGE_SMTP_HOST', 'GSC_PROPERTY'):
+            'SEOFORGE_SMTP_HOST', 'GSC_PROPERTY', 'TREG_TOKEN', 'TREG_ORG'):
     os.environ[key] = ''
 
 os.environ['PYTEST_DISABLE_PLUGIN_AUTOLOAD'] = '1'

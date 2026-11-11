@@ -122,19 +122,26 @@ def _quote(prop: str) -> str:
 
 
 def refresh_cache(days: int | None = None) -> int:
-    """Pull query+page rows once into gsc_cache so downstream scoring never re-hits the API."""
+    """Replace the cache atomically with observations for one property and site."""
     from . import db
 
-    rows = query(["query", "page"], days=days)
+    prop, site = settings.gsc_property, settings.site_url
+    if not property_covers_site(prop, site):
+        raise ValueError("Search Console property does not cover the configured site")
+    rows = query(["query", "page"], days=days, property_url=prop)
     stamp = db.now()
     with db._conn() as conn:
         conn.execute("DELETE FROM gsc_cache")
         conn.executemany(
             "INSERT INTO gsc_cache(query,page,clicks,impressions,ctr,position,pulled_at) VALUES (?,?,?,?,?,?,?)",
-            [
-                (r["keys"][0], r["keys"][1], r["clicks"], r["impressions"], r["ctr"], r["position"], stamp)
-                for r in rows
-            ],
+            [(r["keys"][0], r["keys"][1], r["clicks"], r["impressions"],
+              r["ctr"], r["position"], stamp) for r in rows],
+        )
+        conn.execute(
+            "INSERT INTO gsc_cache_scope(id,property_url,site_url,pulled_at) VALUES (1,?,?,?)"
+            " ON CONFLICT(id) DO UPDATE SET property_url=excluded.property_url,"
+            " site_url=excluded.site_url,pulled_at=excluded.pulled_at",
+            (prop, site, stamp),
         )
     return len(rows)
 
@@ -142,20 +149,36 @@ def refresh_cache(days: int | None = None) -> int:
 def cache_rows(max_age_hours: int = 24 * 7) -> tuple[list[dict], bool]:
     from . import db
 
+    prop, site = settings.gsc_property, settings.site_url
     with db._conn() as conn:
-        newest = conn.execute("SELECT MAX(pulled_at) m FROM gsc_cache").fetchone()["m"]
-    fresh = bool(newest)
-    if fresh:
-        import datetime as _d
-
-        age = _d.datetime.now(_d.timezone.utc) - _d.datetime.fromisoformat(newest).astimezone(_d.timezone.utc)
-        fresh = age <= _d.timedelta(hours=max_age_hours)
+        scope = conn.execute("SELECT * FROM gsc_cache_scope WHERE id=1").fetchone()
+        if scope is None or scope["property_url"] != prop or scope["site_url"] != site:
+            conn.execute("DELETE FROM gsc_cache")
+            conn.execute("DELETE FROM gsc_cache_scope")
+            scope = None
+    if not prop:
+        return [], False
+    if not property_covers_site(prop, site):
+        raise ValueError("Search Console property does not cover the configured site")
+    fresh = False
+    if scope is not None and scope["pulled_at"]:
+        try:
+            stamp = _dt.datetime.fromisoformat(scope["pulled_at"])
+            if stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=_dt.timezone.utc)
+            age = _dt.datetime.now(_dt.timezone.utc) - stamp
+            fresh = _dt.timedelta(0) <= age <= _dt.timedelta(hours=max_age_hours)
+        except ValueError:
+            pass
     if not fresh:
         try:
             refresh_cache()
         except SystemExit:
-            fresh = False
+            return [], False
     with db._conn() as conn:
+        scope = conn.execute("SELECT * FROM gsc_cache_scope WHERE id=1").fetchone()
+        if scope is None or scope["property_url"] != prop or scope["site_url"] != site:
+            return [], False
         rows = [dict(r) for r in conn.execute("SELECT * FROM gsc_cache").fetchall()]
     return rows, bool(rows)
 
