@@ -44,6 +44,15 @@ CREATE TABLE IF NOT EXISTS usage (
   value INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (tenant_id, month, metric)
 );
+CREATE TABLE IF NOT EXISTS credit_grants (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  month TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  ref TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+);
 """
 
 

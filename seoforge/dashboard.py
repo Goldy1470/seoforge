@@ -953,7 +953,7 @@ def ai_search_console():
 <body>
   <header class="site-header"><div class="container nav-wrap">
     <a class="brand" href="/console">Rankra</a>
-    <div class="nav-links"><a href="/console">Console</a> <a href="/console/agent">Agent</a></div>
+    <div class="nav-links"><a href="/console">Console</a> <a href="/console/agent">Agent</a> <a href="/console/credits">Credits</a></div>
   </div></header>
   <main class="container" style="padding:32px 0 64px">
     <h1>AI Search</h1>
@@ -971,6 +971,58 @@ def ai_search_console():
       <p>Saved checks for {escape(settings.site_url)}. These check page structure and crawler access.
          Actual mentions and citations are counted in the samples above.</p>
       <ul>{links}</ul>
+    </section>
+  </main>
+</body></html>"""
+
+
+@app.get("/console/credits", response_class=HTMLResponse)
+def credits_console():
+    """The credit ledger per seat: what the plan allots this month,
+    what the payment events granted, and what engine cycles spent."""
+    import html as _html
+
+    from . import tenants
+
+    rows = []
+    for tenant in tenants.list_tenants():
+        balance = tenants.credit_balance(tenant["id"])
+        allowance = balance["allowance"]
+        shown = "unmetered" if allowance is None else str(allowance)
+        rows.append(
+            f"<tr><td>{_html.escape(str(tenant['name']))}</td>"
+            f"<td><code>{_html.escape(str(tenant['id']))}</code></td>"
+            f"<td>{_html.escape(str(balance['plan']))}</td>"
+            f"<td>{_html.escape(str(tenant['status']))}</td>"
+            f"<td>{shown}</td><td>{balance['granted']}</td>"
+            f"<td>{balance['used']}</td>"
+            f"<td><b>{'—' if balance['remaining'] is None else balance['remaining']}</b></td></tr>"
+        )
+    body_rows = "".join(rows) or "<tr><td colspan='8'>No seats yet.</td></tr>"
+    legend = ", ".join(
+        f"{plan}: {'unmetered' if value is None else f'{value}/mo'}"
+        for plan, value in tenants.PLAN_CREDITS.items()
+    )
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credits — Rankra</title>{DESIGN_SYSTEM_HEAD}</head>
+<body>
+  <header class="site-header"><div class="container nav-wrap">
+    <a class="brand" href="/console">Rankra</a>
+    <div class="nav-links"><a href="/console">Console</a> <a href="/console/agent">Agent</a> <a href="/console/ai-search">AI Search</a></div>
+  </div></header>
+  <main class="container" style="padding:32px 0 64px">
+    <h1>Credits</h1>
+    <section class="white-panel" style="margin-top:20px">
+      <h2>{_html.escape(str(db.now())[:7])} window per seat</h2>
+      <p>One credit is one paid engine cycle. Paid plans are allotted credits
+         monthly by their Dodo subscription (a delayed webhook falls back to the
+         plan allowance); unused credits do not roll over. {_html.escape(legend)}</p>
+      <table class="dp-table">
+        <thead><tr><th>Seat</th><th>Tenant</th><th>Plan</th><th>Status</th><th>Allotment</th><th>Granted</th><th>Used</th><th>Remaining</th></tr></thead>
+        <tbody>{body_rows}</tbody>
+      </table>
     </section>
   </main>
 </body></html>"""
@@ -1155,6 +1207,7 @@ def index():
         <a href="/" class="nav-link">Website</a>
         <a href="/console/agent" class="nav-link">Agent</a>
         <a href="/console/ai-search" class="nav-link">AI Search</a>
+        <a href="/console/credits" class="nav-link">Credits</a>
         <a href="/scan" class="nav-link">Free Scanner</a>
         <a href="/leads" class="nav-link">Leads</a>
         <a href="/export/bundle" class="btn btn-primary" style="font-size:13px;padding:6px 14px">Get Fix Bundle</a>
@@ -2139,6 +2192,7 @@ def agent_console():
         <a href="/console" class="nav-link">Console</a>
         <a href="/console/connections" class="nav-link">Connections</a>
         <a href="/console/ai-search" class="nav-link">AI Search</a>
+        <a href="/console/credits" class="nav-link">Credits</a>
         <a href="/onboarding" class="nav-link">Setup</a>
         <a href="/export/bundle" class="btn btn-secondary" style="font-size:13px;padding:6px 14px">Fix Bundle</a>
       </div>
@@ -2718,9 +2772,13 @@ def _update_notes(tenant: dict, **tokens: str) -> None:
     directory().execute("UPDATE tenants SET notes = ? WHERE id = ?", (merged.strip(), tenant["id"]))
 
 
-def _dodo_activate(plan: str, email: str, subscription_id: str = "", customer_id: str = "") -> dict:
+def _dodo_activate(plan: str, email: str, subscription_id: str = "", customer_id: str = "",
+                   trigger: str = "dodo_payment") -> dict:
     """subscription.active / payment.succeeded / subscription.renewed:
-    activate the tenant once, idempotently, keyed on the Dodo subscription."""
+    activate the tenant once, idempotently, keyed on the Dodo subscription.
+    Activation also grants the plan's monthly credit allotment - the same
+    grant ref for every payment event of a month, so Dodo's retries and
+    event fan-out can never double-credit a paid seat."""
     from . import db, tenants
 
     plan = str(plan or "").lower()
@@ -2753,7 +2811,14 @@ def _dodo_activate(plan: str, email: str, subscription_id: str = "", customer_id
                 " WHERE status = 'created' AND lower(coalesce(email, '')) = ? AND plan = ?",
                 (sub_id or None, email.lower(), plan),
             )
-    return {"activated": tenant["id"], "plan": plan or tenant.get("plan"), "status": "active"}
+    effective_plan = plan or tenant.get("plan")
+    allowance = tenants.credit_allowance(effective_plan)
+    if allowance:
+        tenants.grant_credits(
+            tenant["id"], allowance,
+            reason=f"{trigger}:{sub_id}" if sub_id else trigger,
+        )
+    return {"activated": tenant["id"], "plan": effective_plan, "status": "active"}
 
 
 def _dodo_event_email(data: dict) -> str:
@@ -2867,6 +2932,7 @@ def checkout_success(
                     plan=found["plan"],
                     email=found.get("email") or "",
                     subscription_id=subscription_id or found.get("subscription_id") or "",
+                    trigger="checkout_verified",
                 )
                 from . import db
 
@@ -2996,7 +3062,7 @@ async def dodo_webhook(request: Request):
             if plan not in DODO_PLANS:
                 intent = _intent_by_subscription_or_email(sub_id, email)
                 plan = str((intent or {}).get("plan") or "").lower()
-            result["activation"] = _dodo_activate(plan, email, sub_id, customer_id)
+            result["activation"] = _dodo_activate(plan, email, sub_id, customer_id, trigger=kind)
         elif kind in ("subscription.cancelled", "subscription.expired", "subscription.failed"):
             if tenant is not None:
                 tenants.set_status(tenant["id"], "churned")
