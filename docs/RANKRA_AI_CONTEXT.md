@@ -85,6 +85,12 @@ The agent no longer drafts blind. `agent.run(refresh_crawl=True)` (one crawl), a
 
 ---
 
+## Credits (payment-driven usage allotment)
+
+Paid seats are allotted **monthly credits by their Dodo payment** instead of metering raw currency: `tenants.PLAN_CREDITS` (Agent $99 → 12/mo, Monitor €39 → 4/mo, free customer → 0, operator → unmetered) is the single editable place, one credit = one paid engine cycle. `credit_grants` (directory store, append-only, idempotent by `ref`) is granted inside `_dodo_activate` on `subscription.active` / `payment.succeeded` / `subscription.renewed` and lazily via `ensure_monthly_credits` when an event is delayed — the shared `{month}:plan_allotment` ref makes every path one grant. Spends go through `tenants.spend_credit` (single conditional SQL reservation; a closed gate never grants, unused credits do not roll over). Balances render at `/console/credits`. Enforcement point: tenant-scoped engine execution calls `spend_credit` before work — it activates with the site-binding execution path.
+
+---
+
 ## One-line pitch
 
 **Rankra is an agent-connectable SEO execution engine that replaces a fragmented $492/mo tool stack with one queue, real data sources, and shipped fixes—Monitor for teams that apply changes, Agent for autonomous ops when that tier is ready.**
