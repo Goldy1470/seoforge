@@ -38,7 +38,13 @@ def main():
     arguments = sys.argv[1:] or ['tests', '-q']
     return pytest.main([*arguments, '--disable-warnings',
                         '--basetemp=' + str(temporary / 'tests'),
-                        '-o', 'cache_dir=' + str(temporary / 'cache')])
+                        '-o', 'cache_dir=' + str(temporary / 'cache'),
+                        # autoload is disabled above; the pytest-asyncio
+                        # plugin module is loaded explicitly so the ini
+                        # option asyncio_default_fixture_loop_scope
+                        # (pyproject) registers instead of warning as
+                        # unknown config
+                        '-p', 'pytest_asyncio.plugin'])
 
 
 if __name__ == '__main__':

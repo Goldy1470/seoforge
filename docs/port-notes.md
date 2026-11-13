@@ -807,3 +807,57 @@ Task 2.2:
   verifications remain pending; Phase 8 adds no served route (CLI,
   MCP and scheduler surfaces only), so nothing new queues on the
   origin.
+
+## Paid-agent refactor Phase 0 (foundation) - COMPLETE
+
+The paid "AI SEO employee" tasking starts its own numbering here
+(PHASE 0..4); the earlier `## Phase N` sections above are the
+OpenSEO/serp-tracker port phases and are unaffected.
+
+### Tasks
+- Git baseline: the repo already exists on `master` (9 unpushed local
+  commits at the time; working tree verified clean before starting).
+  No `git init` was needed; the plan's "commit the current state as
+  the baseline" step is satisfied by the existing history.
+- Date-sensitive tests: `tests/test_bot_ingest.py`,
+  `tests/test_bot_surfaces.py` and
+  `tests/test_serp_tracking.py::test_record_success_stamps_and_clears_error`
+  all pass as-is (41 passed in that slice, before any change). The
+  plan's "16 date-sensitive failures" snapshot predates current work;
+  no clock pins were needed and no product logic was touched.
+- Pytest config: added the repo's first pytest config section to
+  `pyproject.toml` - `[tool.pytest.ini_options]` with
+  `asyncio_default_fixture_loop_scope = "function"`. Silences the
+  pytest-asyncio 0.24 fixture-loop deprecation warning (the plugin is
+  present transitively; there are 0 async tests today, so the pin is
+  also the correct forward default).
+- Offline runner consistency: `scripts/run_offline_tests.py` sets
+  `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, which made the new ini option
+  warn as "Unknown config option" in the offline gate (hidden by
+  `--disable-warnings` but still counted in the tally). The runner now
+  loads the plugin explicitly with `-p pytest_asyncio.plugin`.
+- Version bump: `pyproject.toml` 0.8.0 -> 0.13.0 to match the README
+  roadmap (v0.13, the engine-side position tracker, is the latest
+  completed milestone).
+
+### Decisions & deviations (code over plan)
+- Deviation: no `git init`, no clock pinning - both Phase-0 items were
+  already satisfied by existing work; verified rather than redone.
+- Pytest config lives in `pyproject.toml` rather than a new
+  `pytest.ini`: one config source, no extra root file.
+- The runner pins the real plugin module (`pytest_asyncio.plugin`).
+  `-p pytest_asyncio` alone imports the package, which carries no
+  `pytest_addoption`, and the ini option stays unknown - the dotted
+  module path is the load that registers it.
+- No `.env.example` change: Phase 0 introduces no new environment
+  variables (TREG_TOKEN/TREG_ORG already documented by the treg work).
+- No live or billable calls anywhere in this phase: it is metadata and
+  config only; the runner's HTTP-block guard stays in force.
+
+### Toolchain
+- Plain gate: `python -m pytest -q` -> 657 passed, 2 skipped in ~101s.
+- Offline gate: `python scripts/run_offline_tests.py -q` -> 657 passed,
+  2 skipped, 0 warnings in ~93s (was "1 warning" before the `-p` fix).
+- Named slice check before the change: the three date-sensitive
+  targets -> 41 passed; re-verified after the config change
+  (`tests/test_bot_ingest.py` -> 25 passed).
