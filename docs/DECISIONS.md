@@ -47,3 +47,6 @@ D-012: Shopify writes via hosted app + Admin GraphQL only; JSON-LD and llms.txt 
 
 
 D-013: Webflow via Data API v2 only; JSON-LD through page `custom_code`; site-wide publish after approval queue; robots/llms skipped when API has no safe write.
+
+
+D-014: Wix writes limited to Item SEO Tags API (full tag list replace); llms + redirects skipped with report-mode instructions; product alt verified per store.

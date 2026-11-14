@@ -1,0 +1,21 @@
+const OPS = [
+  "health",
+  "detect",
+  "list_content",
+  "get_content",
+  "get_seo",
+  "set_seo",
+  "set_alt",
+  "set_schema",
+  "set_robots",
+  "set_llms",
+  "create_draft",
+  "publish_approved",
+  "set_redirect",
+  "revert",
+  "disconnect",
+] as const;
+
+export function isAllowed(operation: string): boolean {
+  return (OPS as readonly string[]).includes(operation);
+}

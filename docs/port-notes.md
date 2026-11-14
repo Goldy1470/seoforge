@@ -953,3 +953,10 @@ OpenSEO/serp-tracker port phases and are unaffected.
 - `connectors/webflow/rankra-app/` — signed invoke + fake Data API v2 layer.
 - `docs/webflow-api-gaps.md` — page/CMS SEO, custom code for JSON-LD, publish scope limits.
 - `app/lib/tools/site/webflow.ts` — Rankra client.
+
+
+## Rankra Phase 10 — Wix connector
+
+- `connectors/wix/rankra-app/` — Item SEO Tags bridge; unsupported ops → report mode hint.
+- `docs/wix-api-gaps.md` — STATIC_PAGE / BLOG_POST / PRODUCT coverage.
+- `app/lib/tools/site/wix.ts`.

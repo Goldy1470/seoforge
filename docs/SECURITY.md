@@ -12,3 +12,6 @@ Placeholder. Phase 0: no production deploy.
 
 ## Webflow (Phase 9)
 - HMAC invoke allowlist; OAuth tokens on app host only.
+
+## Wix (Phase 10)
+- HMAC invoke allowlist; OAuth tokens on app host.
