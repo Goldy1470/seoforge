@@ -882,3 +882,18 @@ OpenSEO/serp-tracker port phases and are unaffected.
 
 ### Rubric
 - `data/rubric.json` copied; deterministic signal evaluators not fully ported in Phase 1 — tracked as Phase 1.1 to avoid shipping a partial score as production truth.
+
+
+## Rankra Phase 1.1 — rubric evaluators
+
+- `app/lib/core/rubric/`: 34 deterministic signals, `scoreAudit`, `runSignals`, `auditPage`, `auditContextFromHtml` (offline tests).
+- Live page fetch for rubric audits deferred to Phase 3 `site.*` / safe HTTP tool layer.
+- 14 deferred LLM/Wikidata keys unchanged (`DEFERRED_SIGNAL_KEYS`).
+
+## Rankra Phase 2 — data model + auth
+
+- `supabase/migrations/20251115000001_rankra_schema.sql` — tenant tables from product spec.
+- `supabase/migrations/20251115000002_rankra_rls.sql` — Clerk `org_id` JWT + agency client visibility.
+- `app/lib/db/*` — scoped Supabase clients + `requireOrgId`.
+- `app/lib/auth/clerk.ts` — org claims helpers.
+- RLS integration tests run only when `SUPABASE_TEST_DB_URL` is set; unit test mirrors `visible_org_ids`.

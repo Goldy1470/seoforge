@@ -11,7 +11,8 @@ After each phase: tests green → commit → docs → **stop** until you say **c
 - [x] `docs/PLAN.md`, `docs/DECISIONS.md`, `SECURITY.md`, `deploy.md` stubs
 
 ## Phase 1 — Core port (`/app/lib/core`) [done]
-## Phase 2 — Supabase + Clerk orgs/RLS
+- [x] Phase 1.1 — 34 rubric signals + scorer
+## Phase 2 — Supabase + Clerk orgs/RLS [done]
 ## Phase 3 — Tool layer (`data.*`, `google.*`, `site.*`, `billing.*`)
 ## Phase 4 — WordPress connector
 ## Phase 5 — Agent + Trigger.dev jobs
