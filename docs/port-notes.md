@@ -946,3 +946,10 @@ OpenSEO/serp-tracker port phases and are unaffected.
 - `connectors/shopify/rankra-app/` — signed invoke bridge, fake Admin layer for Vitest, OAuth scope manifest.
 - `docs/shopify-api-gaps.md` — JSON-LD / robots.txt / llms.txt limits + GraphQL field mapping.
 - `app/lib/tools/site/shopify.ts` — Rankra app client (mirrors WordPress signing).
+
+
+## Rankra Phase 9 — Webflow connector
+
+- `connectors/webflow/rankra-app/` — signed invoke + fake Data API v2 layer.
+- `docs/webflow-api-gaps.md` — page/CMS SEO, custom code for JSON-LD, publish scope limits.
+- `app/lib/tools/site/webflow.ts` — Rankra client.

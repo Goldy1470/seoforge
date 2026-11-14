@@ -44,3 +44,6 @@ D-011: Dodo Payments for subscriptions; Clerk `org_id` in checkout metadata + we
 
 
 D-012: Shopify writes via hosted app + Admin GraphQL only; JSON-LD and llms.txt require theme app extension (skipped in connector); redirects use `urlRedirectCreate` at APPROVAL tier; per-shop signing secret like WordPress.
+
+
+D-013: Webflow via Data API v2 only; JSON-LD through page `custom_code`; site-wide publish after approval queue; robots/llms skipped when API has no safe write.

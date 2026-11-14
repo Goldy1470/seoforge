@@ -9,3 +9,6 @@ Placeholder. Phase 0: no production deploy.
 ## Shopify (Phase 8)
 - Same HMAC invoke contract as WordPress; fixed allowlist; offline tokens only on app host.
 - No theme liquid or checkout modification.
+
+## Webflow (Phase 9)
+- HMAC invoke allowlist; OAuth tokens on app host only.

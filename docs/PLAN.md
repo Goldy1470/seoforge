@@ -19,7 +19,7 @@ After each phase: tests green → commit → docs → **stop** until you say **c
 ## Phase 6 — App UI + onboarding + email [done]
 ## Phase 7 — Dodo billing [done]
 ## Phase 8 — Shopify [done]
-## Phase 9 — Webflow
+## Phase 9 — Webflow [done]
 ## Phase 10 — Wix
 ## Phase 11 — GitHub PR connector
 ## Phase 12 — Report mode
@@ -28,7 +28,7 @@ After each phase: tests green → commit → docs → **stop** until you say **c
 ## Phase 15 — Agency white-label
 ## Phase 16 — Hardening (no deploy)
 
-Next: **Phase 9** — Webflow.
+Next: **Phase 10** — Wix.
 
 
 ### Phase 1 notes
