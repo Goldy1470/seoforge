@@ -18,7 +18,7 @@ After each phase: tests green → commit → docs → **stop** until you say **c
 ## Phase 5 — Agent + Trigger.dev jobs [done]
 ## Phase 6 — App UI + onboarding + email [done]
 ## Phase 7 — Dodo billing [done]
-## Phase 8 — Shopify
+## Phase 8 — Shopify [done]
 ## Phase 9 — Webflow
 ## Phase 10 — Wix
 ## Phase 11 — GitHub PR connector
@@ -28,7 +28,7 @@ After each phase: tests green → commit → docs → **stop** until you say **c
 ## Phase 15 — Agency white-label
 ## Phase 16 — Hardening (no deploy)
 
-Next: **Phase 8** — Shopify.
+Next: **Phase 9** — Webflow.
 
 
 ### Phase 1 notes

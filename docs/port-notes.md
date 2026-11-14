@@ -939,3 +939,10 @@ OpenSEO/serp-tracker port phases and are unaffected.
 - Dodo checkout session API + signed webhook (`/api/webhooks/dodo`) → `subscriptions` upsert (service role).
 - Usage rollup helpers for `provider_costs` + `llm_usage`; agent cycle + site connector respect billing gate.
 - Vitest: webhook HMAC verify, event sync, gates — no live Dodo API calls.
+
+
+## Rankra Phase 8 — Shopify connector
+
+- `connectors/shopify/rankra-app/` — signed invoke bridge, fake Admin layer for Vitest, OAuth scope manifest.
+- `docs/shopify-api-gaps.md` — JSON-LD / robots.txt / llms.txt limits + GraphQL field mapping.
+- `app/lib/tools/site/shopify.ts` — Rankra app client (mirrors WordPress signing).

@@ -41,3 +41,6 @@ D-010: Agent planner model id `claude-opus-5-5` via Vercel AI SDK; Trigger.dev v
 
 
 D-011: Dodo Payments for subscriptions; Clerk `org_id` in checkout metadata + webhook sync to `public.subscriptions`; Standard Webhooks HMAC verification; agent/connector writes gated on `active`/`trialing` + plan usage meters.
+
+
+D-012: Shopify writes via hosted app + Admin GraphQL only; JSON-LD and llms.txt require theme app extension (skipped in connector); redirects use `urlRedirectCreate` at APPROVAL tier; per-shop signing secret like WordPress.
