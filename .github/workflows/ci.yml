@@ -34,3 +34,16 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+wordpress-phpunit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: connectors/wordpress/rankra-connector
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          coverage: none
+      - run: composer install --no-interaction
+      - run: vendor/bin/phpunit -q

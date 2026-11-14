@@ -1,2 +1,7 @@
 ﻿# SECURITY.md — Phase 16
 Placeholder. Phase 0: no production deploy.
+
+## WordPress (Phase 4)
+- HMAC-SHA256 over timestamp, nonce, method, path, body hash; 5-minute skew; nonce replay cache.
+- Fixed REST allowlist; no arbitrary WP APIs.
+- Body edits blocked when Elementor/Divi/SO builder meta is present.

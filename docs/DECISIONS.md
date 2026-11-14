@@ -34,3 +34,5 @@ Base: `POST https://treg.to/call/<endpoint-id>` with `X-Treg-Token`, optional `X
 - **GSC** (`GOOGLE_SEARCH_CONSOLE`, 14 actions): Rankra uses `SEARCH_ANALYTICS_QUERY`, `INSPECT_URL`, `LIST_SITEMAPS`, `SUBMIT_SITEMAP`, `LIST_SITES`, `GET_SITE`. Gaps: default OAuth scopes may exclude `siteverification` — add scopes before `GET_SITE_VERIFICATION_TOKEN` / `VERIFY_SITE`.
 - **GA4** (`GOOGLE_ANALYTICS`, 84 actions): Rankra uses `RUN_REPORT`, `GET_METADATA`, `RUN_REALTIME_REPORT`. **Gap:** “AI referral traffic” has no single dedicated action — implement via `RUN_REPORT` with `sessionDefaultChannelGroup` / `sessionSource` filters; validate dimension compatibility with `CHECK_COMPATIBILITY` per property.
 - Write actions (create property, send events) are **not** exposed to the agent (read-only tool surface).
+
+D-009: WordPress auth = per-site `rankra_signing_secret` (auto-generated on activate); Rankra app stores secret in Supabase Vault via `site_connections`. Pairing UI in Phase 6.

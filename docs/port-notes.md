@@ -907,3 +907,11 @@ OpenSEO/serp-tracker port phases and are unaffected.
 - `app/lib/tools/billing/*` — subscription + plan limit checks vs seed plans.
 - `app/lib/tools/fetch/safe-fetch.ts` — SSRF-safe HTTP with DNS pin + redirect re-check (uses core `checkUrl`).
 - No live treg/Composio/platform calls in Vitest.
+
+
+## Rankra Phase 4 — WordPress connector
+
+- `connectors/wordpress/rankra-connector/` — GPL plugin: HMAC-signed `rankra/v1/invoke`, operation allowlist, Yoast/Rank Math/AIOSEO/fallback adapters, builder detection, local journal + revert, `llms.txt` route, robots filter, bot UA log stub.
+- `app/lib/tools/site/wordpress.ts` — signed HTTP `SiteConnector` client (mirrors PHP signing).
+- PHPUnit: signing, allowlist, adapters, builder, journal.
+- WooCommerce product SEO + full REST handlers for every allowlist op: Phase 4.1 (core bridge + tests landed first).
