@@ -25,7 +25,7 @@ export async function runWeeklyCycle(
   deps: WeeklyCycleDeps,
 ): Promise<WeeklyCycleResult> {
   const run = await deps.store.create(payload.orgId, payload.siteId, DEFAULT_LIMITS);
-  let usage = { ...run.usage };
+  const usage = { ...run.usage };
 
   if (payload.killSwitch) {
     await deps.store.setStep(run.runId, "aborted", { reason: "kill_switch" });
