@@ -1,4 +1,4 @@
-const OPENING_WORDS = 40, OPENING_CHARS = 250, MIN_ATTR = 2;
+export const OPENING_WORDS = 40, OPENING_CHARS = 250, MIN_ATTR = 2;
 const MEASURE = /(?<![\w.,])\d+(?:[.,]\d+)?\s?(?:mm|cm|km|m|mg|kg|g|lbs?|oz|ml|l|inch(?:es)?|ft|"|w|kw|v|mah|wh|gb|tb|hz|ghz|mp|%)(?![\w])/gi;
 const TERMS = ["organic cotton","cotton","wool","waterproof","breathable","lightweight","slim fit","running","hiking","office"];
 function stems(text: string) {
@@ -22,5 +22,5 @@ export function checkDescriptionOpening(description: string, productName = "", b
   const attributes: string[] = [];
   for (const m of opening.matchAll(MEASURE)) attributes.push(m[0].trim());
   for (const t of TERMS) if (opening.toLowerCase().includes(t) && !attributes.includes(t)) attributes.push(t);
-  return { opening, namesType, attributes, passes: namesType !== false && attributes.length >= MIN_ATTR };
+  return { opening, names_type: namesType, namesType, attributes, passes: namesType !== false && attributes.length >= MIN_ATTR };
 }

@@ -10,3 +10,4 @@ export * from "./safe-fetch/url-check";
 export * from "./ai-bots/registry";
 export * from "./product-description/opening";
 export * from "./parse/extract";
+export * from "./rubric";
