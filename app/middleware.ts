@@ -5,6 +5,7 @@ const isPublic = createRouteMatcher([
   "/sign-in(.*)",
   "/sign-up(.*)",
   "/api/health(.*)",
+  "/api/webhooks/dodo",
 ]);
 
 export default clerkMiddleware(async (auth, req) => {

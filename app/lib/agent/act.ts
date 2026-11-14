@@ -29,6 +29,10 @@ export async function actOnPlan(
       continue;
     }
     if (usage.changes >= guardrails.maxChangesPerRun) break;
+    if (!guardrails.dryRun && guardrails.billingAllowsWrites === false) {
+      skipped += 1;
+      continue;
+    }
 
     if (opp.action === "set_seo") {
       const res = await site.setSeoFields(

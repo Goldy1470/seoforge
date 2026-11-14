@@ -931,3 +931,11 @@ OpenSEO/serp-tracker port phases and are unaffected.
 - API routes `/api/onboarding/detect` and `/api/onboarding/baseline` — offline platform heuristics + rubric baseline (no live fetch in CI).
 - `lib/email/*` — weekly, approval, alert templates + fake mailer (no live SMTP in tests).
 - SPF/DKIM/DMARC notes appended to `docs/deploy.md`.
+
+
+## Rankra Phase 7 — Dodo billing
+
+- Plan limits config (Starter/Growth/Pro/Agency) aligned with `public.plans` seed.
+- Dodo checkout session API + signed webhook (`/api/webhooks/dodo`) → `subscriptions` upsert (service role).
+- Usage rollup helpers for `provider_costs` + `llm_usage`; agent cycle + site connector respect billing gate.
+- Vitest: webhook HMAC verify, event sync, gates — no live Dodo API calls.

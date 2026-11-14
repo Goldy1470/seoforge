@@ -7,11 +7,15 @@ import { buildWeeklyReport } from "./report";
 import type { AgentRunStore } from "./store";
 import type { AgentRunPayload } from "./types";
 import type { GuardrailContext as SiteGuardrails } from "../tools/site/types";
+import type { BillingCheckResult } from "../tools/billing/types";
+
+export type BillingGate = () => BillingCheckResult;
 
 export type WeeklyCycleDeps = ObserveDeps & {
   store: AgentRunStore;
   planner: Planner;
   guardrails: Omit<SiteGuardrails, "changesApplied"> & { changesApplied?: number };
+  billingGate?: BillingGate;
 };
 
 export type WeeklyCycleResult = {
@@ -24,6 +28,17 @@ export async function runWeeklyCycle(
   payload: AgentRunPayload,
   deps: WeeklyCycleDeps,
 ): Promise<WeeklyCycleResult> {
+  if (deps.billingGate) {
+    const gate = deps.billingGate();
+    if (!gate.allowed) {
+      return {
+        runId: "billing-blocked",
+        report: gate.reason ?? "Billing gate blocked agent work.",
+        aborted: "billing",
+      };
+    }
+  }
+
   const run = await deps.store.create(payload.orgId, payload.siteId, DEFAULT_LIMITS);
   const usage = { ...run.usage };
 
@@ -56,6 +71,7 @@ export async function runWeeklyCycle(
     maxChangesPerRun: deps.guardrails.maxChangesPerRun,
     changesApplied: deps.guardrails.changesApplied ?? 0,
     autonomy: deps.guardrails.autonomy,
+    billingAllowsWrites: deps.billingGate ? deps.billingGate().allowed : true,
   };
   const act = await actOnPlan(deps.site, guardCtx, plan.opportunities, usage);
   usage.changes += act.applied + act.drafts;

@@ -52,4 +52,28 @@ describe("weekly agent cycle e2e", () => {
     );
     expect(res.aborted).toBe("kill_switch");
   });
+
+  it("aborts when billing gate blocks agent work", async () => {
+    const res = await runWeeklyCycle(
+      { orgId: "org_1", siteId: "site_1", dryRun: false, killSwitch: false },
+      {
+        store: createMemoryAgentRunStore(),
+        planner: createFakePlanner(),
+        site: createFakeSiteConnector(),
+        gsc: createFakeGsc(),
+        guardrails: {
+          orgId: "org_1",
+          siteId: "site_1",
+          dryRun: false,
+          killSwitch: false,
+          protectedPaths: [],
+          maxChangesPerRun: 10,
+          autonomy: "auto_all_auto",
+        },
+        billingGate: () => ({ allowed: false, reason: "No active subscription", mode: "report" }),
+      },
+    );
+    expect(res.aborted).toBe("billing");
+  });
+
 });

@@ -38,3 +38,6 @@ Base: `POST https://treg.to/call/<endpoint-id>` with `X-Treg-Token`, optional `X
 D-009: WordPress auth = per-site `rankra_signing_secret` (auto-generated on activate); Rankra app stores secret in Supabase Vault via `site_connections`. Pairing UI in Phase 6.
 
 D-010: Agent planner model id `claude-opus-5-5` via Vercel AI SDK; Trigger.dev v4 (`@trigger.dev/sdk`); approval waits use `wait.forToken` in Phase 6.
+
+
+D-011: Dodo Payments for subscriptions; Clerk `org_id` in checkout metadata + webhook sync to `public.subscriptions`; Standard Webhooks HMAC verification; agent/connector writes gated on `active`/`trialing` + plan usage meters.
