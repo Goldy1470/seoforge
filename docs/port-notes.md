@@ -897,3 +897,13 @@ OpenSEO/serp-tracker port phases and are unaffected.
 - `app/lib/db/*` — scoped Supabase clients + `requireOrgId`.
 - `app/lib/auth/clerk.ts` — org claims helpers.
 - RLS integration tests run only when `SUPABASE_TEST_DB_URL` is set; unit test mirrors `visible_org_ids`.
+
+
+## Rankra Phase 3 — tool layer
+
+- `app/lib/tools/data/*` — `DataProvider`, treg client (cost header + typed 402/403/429), DataForSEO BYOK stub, fakes.
+- `app/lib/tools/google/*` — Composio GSC/GA4 adapters (action slugs documented), fakes.
+- `app/lib/tools/site/*` — `SiteConnector` interface + guardrails (tiers, dry-run, kill switch, protected paths).
+- `app/lib/tools/billing/*` — subscription + plan limit checks vs seed plans.
+- `app/lib/tools/fetch/safe-fetch.ts` — SSRF-safe HTTP with DNS pin + redirect re-check (uses core `checkUrl`).
+- No live treg/Composio/platform calls in Vitest.

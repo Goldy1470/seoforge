@@ -8,3 +8,29 @@ D-005: WordPress → Shopify → Webflow → Wix → GitHub; else report mode.
 D-006–D-007: treg catalog + Composio actions documented before Phase 3 code (open).
 
 D-008: Clerk session JWT exposes `org_id` + `org_role` for Supabase RLS (`jwt_org_id`, `is_org_admin`). Agency orgs see child orgs via `orgs.parent_agency_org_id`.
+
+## Phase 3 — treg.to catalog (documented, not called in CI)
+
+Base: `POST https://treg.to/call/<endpoint-id>` with `X-Treg-Token`, optional `X-Treg-Route-Max-Cost` (microdollars), `X-Treg-Meta: customer=<org>,site=<site>`. Cost in response header `X-Treg-Cost-Micro` → `provider_costs`. Catalog lookup (no auth): `GET https://treg.to/catalog/endpoints/<id>`.
+
+| Operation | treg endpoint id | Floor price (platform key) |
+|-----------|------------------|----------------------------|
+| Keyword volume (≤1000 kw) | `dataforseo.google.keywords.volume` | $0.09/call |
+| Keyword ideas | `dataforseo.google.keywords.ideas` | $0.012+ |
+| Organic SERP | `dataforseo.google.serp.organic` | $0.002+ |
+| Domain ranked keywords | `dataforseo.google.domain.ranked_keywords` | $0.012+ |
+| Backlinks summary | `dataforseo.web.backlinks.summary` | $0.024+ |
+| Backlink competitors | `dataforseo.web.backlinks.competitors` | $0.024+ |
+| On-page single URL audit | `dataforseo.web.page.audit` | $0.00015/page (no JS render) |
+| AI Overview / AI Mode citations | `serpapi.x.google-ai-mode` or `anyapi.google.serp.ai_overview` | $0.0015–$0.015/success (vendor-dependent) |
+
+**Site crawl:** `dataforseo.web.page.audit` exists on treg (per-page, not full-site crawl). Full multi-page crawl remains Rankra `site.*` + core parse until a dedicated crawl endpoint is chosen.
+
+**Fallback:** Direct DataForSEO v3 Basic auth behind `DataForSeoProvider` implementing the same `DataProvider` interface (BYOK).
+
+## Phase 3 — Composio (GSC + GA4)
+
+- Composio `user_id` = Clerk `org_id`.
+- **GSC** (`GOOGLE_SEARCH_CONSOLE`, 14 actions): Rankra uses `SEARCH_ANALYTICS_QUERY`, `INSPECT_URL`, `LIST_SITEMAPS`, `SUBMIT_SITEMAP`, `LIST_SITES`, `GET_SITE`. Gaps: default OAuth scopes may exclude `siteverification` — add scopes before `GET_SITE_VERIFICATION_TOKEN` / `VERIFY_SITE`.
+- **GA4** (`GOOGLE_ANALYTICS`, 84 actions): Rankra uses `RUN_REPORT`, `GET_METADATA`, `RUN_REALTIME_REPORT`. **Gap:** “AI referral traffic” has no single dedicated action — implement via `RUN_REPORT` with `sessionDefaultChannelGroup` / `sessionSource` filters; validate dimension compatibility with `CHECK_COMPATIBILITY` per property.
+- Write actions (create property, send events) are **not** exposed to the agent (read-only tool surface).

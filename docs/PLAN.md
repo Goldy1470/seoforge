@@ -13,7 +13,7 @@ After each phase: tests green → commit → docs → **stop** until you say **c
 ## Phase 1 — Core port (`/app/lib/core`) [done]
 - [x] Phase 1.1 — 34 rubric signals + scorer
 ## Phase 2 — Supabase + Clerk orgs/RLS [done]
-## Phase 3 — Tool layer (`data.*`, `google.*`, `site.*`, `billing.*`)
+## Phase 3 — Tool layer (`data.*`, `google.*`, `site.*`, `billing.*`) [done] [done]
 ## Phase 4 — WordPress connector
 ## Phase 5 — Agent + Trigger.dev jobs
 ## Phase 6 — App UI + onboarding + email
@@ -28,7 +28,7 @@ After each phase: tests green → commit → docs → **stop** until you say **c
 ## Phase 15 — Agency white-label
 ## Phase 16 — Hardening (no deploy)
 
-Next: **Phase 1** — port core logic; update `docs/port-notes.md` with drops.
+Next: **Phase 4** — WordPress connector.
 
 
 ### Phase 1 notes
