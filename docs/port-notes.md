@@ -915,3 +915,11 @@ OpenSEO/serp-tracker port phases and are unaffected.
 - `app/lib/tools/site/wordpress.ts` — signed HTTP `SiteConnector` client (mirrors PHP signing).
 - PHPUnit: signing, allowlist, adapters, builder, journal.
 - WooCommerce product SEO + full REST handlers for every allowlist op: Phase 4.1 (core bridge + tests landed first).
+
+
+## Rankra Phase 5 — agent + jobs
+
+- `app/lib/agent/` — weekly cycle: observe → plan → act → verify → report; daily monitor (no LLM); run limits; in-memory `agent_runs` store for tests.
+- Zod-validated plan schema; `createFakePlanner` for CI; Anthropic `claude-opus-5-5` id reserved (live `generateObject` in Phase 6).
+- `jobs/trigger/*.ts` — Trigger.dev v4 `schemaTask` definitions (stubs use fakes until site wiring).
+- Vitest end-to-end weekly cycle with fake data, google, site connectors.

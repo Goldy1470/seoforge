@@ -36,3 +36,5 @@ Base: `POST https://treg.to/call/<endpoint-id>` with `X-Treg-Token`, optional `X
 - Write actions (create property, send events) are **not** exposed to the agent (read-only tool surface).
 
 D-009: WordPress auth = per-site `rankra_signing_secret` (auto-generated on activate); Rankra app stores secret in Supabase Vault via `site_connections`. Pairing UI in Phase 6.
+
+D-010: Agent planner model id `claude-opus-5-5` via Vercel AI SDK; Trigger.dev v4 (`@trigger.dev/sdk`); approval waits use `wait.forToken` in Phase 6.

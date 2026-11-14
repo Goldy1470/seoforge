@@ -1,0 +1,71 @@
+import { DEFAULT_LIMITS, limitExceeded } from "./limits";
+import { observe, type ObserveDeps } from "./observe";
+import type { Planner } from "./llm";
+import { actOnPlan } from "./act";
+import { verifyChanges } from "./verify";
+import { buildWeeklyReport } from "./report";
+import type { AgentRunStore } from "./store";
+import type { AgentRunPayload } from "./types";
+import type { GuardrailContext as SiteGuardrails } from "../tools/site/types";
+
+export type WeeklyCycleDeps = ObserveDeps & {
+  store: AgentRunStore;
+  planner: Planner;
+  guardrails: Omit<SiteGuardrails, "changesApplied"> & { changesApplied?: number };
+};
+
+export type WeeklyCycleResult = {
+  runId: string;
+  report: string;
+  aborted?: string;
+};
+
+export async function runWeeklyCycle(
+  payload: AgentRunPayload,
+  deps: WeeklyCycleDeps,
+): Promise<WeeklyCycleResult> {
+  const run = await deps.store.create(payload.orgId, payload.siteId, DEFAULT_LIMITS);
+  let usage = { ...run.usage };
+
+  if (payload.killSwitch) {
+    await deps.store.setStep(run.runId, "aborted", { reason: "kill_switch" });
+    return { runId: run.runId, report: "Run aborted (kill switch).", aborted: "kill_switch" };
+  }
+
+  await deps.store.setStep(run.runId, "observe");
+  const observation = await observe(deps, payload.orgId, payload.siteId);
+  usage.pagesFetched += 1;
+
+  await deps.store.setStep(run.runId, "plan");
+  const { plan, tokensUsed } = await deps.planner.plan(observation, 5);
+  usage.llmTokens += tokensUsed;
+
+  const exceeded = limitExceeded(usage, run.limits);
+  if (exceeded) {
+    await deps.store.setStep(run.runId, "aborted", { reason: exceeded });
+    return { runId: run.runId, report: `Run aborted: ${exceeded}.`, aborted: exceeded };
+  }
+
+  await deps.store.setStep(run.runId, "act");
+  const guardCtx: SiteGuardrails = {
+    orgId: payload.orgId,
+    siteId: payload.siteId,
+    dryRun: payload.dryRun,
+    killSwitch: payload.killSwitch,
+    protectedPaths: deps.guardrails.protectedPaths,
+    maxChangesPerRun: deps.guardrails.maxChangesPerRun,
+    changesApplied: deps.guardrails.changesApplied ?? 0,
+    autonomy: deps.guardrails.autonomy,
+  };
+  const act = await actOnPlan(deps.site, guardCtx, plan.opportunities, usage);
+  usage.changes += act.applied + act.drafts;
+
+  await deps.store.setStep(run.runId, "verify");
+  const verify = verifyChanges(act);
+
+  await deps.store.setStep(run.runId, "report");
+  const report = buildWeeklyReport({ observation, plan, act, verify });
+  await deps.store.setStep(run.runId, "completed", { report });
+
+  return { runId: run.runId, report };
+}
