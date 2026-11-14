@@ -1,14 +1,30 @@
-﻿# Rankra — build plan (phase checklist)
+﻿# Rankra — build plan
 
-Product: **Rankra** — AI SEO agent that maintains a site weekly and **does the work**, with guardrails.
+Product: **Rankra** — weekly AI SEO agent that applies safe fixes with guardrails.
 
-**Rule:** One phase → tests green → commit → docs → stop. Next phase only after **continue**.
+After each phase: tests green → commit → docs → **stop** until you say **continue**.
 
-## Phase 0 — Foundation
-- [x] `/legacy` Python reference
-- [x] Layout scaffold
-- [x] Next.js `/app` + Vitest + CI
-- [x] `docs/PLAN.md`, `docs/DECISIONS.md`
+## Phase 0 — Foundation [done]
+- [x] `/legacy` (Python seoforge, read-only)
+- [x] Repo layout + Next.js `/app` + Vitest + ESLint
+- [x] CI: legacy pytest + app lint/test
+- [x] `docs/PLAN.md`, `docs/DECISIONS.md`, `SECURITY.md`, `deploy.md` stubs
 
-## Phases 1–16
-See full checklist in repo; Phase 1 next: port `/app/lib/core` from `/legacy`.
+## Phase 1 — Core port (`/app/lib/core`)
+## Phase 2 — Supabase + Clerk orgs/RLS
+## Phase 3 — Tool layer (`data.*`, `google.*`, `site.*`, `billing.*`)
+## Phase 4 — WordPress connector
+## Phase 5 — Agent + Trigger.dev jobs
+## Phase 6 — App UI + onboarding + email
+## Phase 7 — Dodo billing
+## Phase 8 — Shopify
+## Phase 9 — Webflow
+## Phase 10 — Wix
+## Phase 11 — GitHub PR connector
+## Phase 12 — Report mode
+## Phase 13 — AI citation tracking
+## Phase 14 — Bot log ingest
+## Phase 15 — Agency white-label
+## Phase 16 — Hardening (no deploy)
+
+Next: **Phase 1** — port core logic; update `docs/port-notes.md` with drops.
