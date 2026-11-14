@@ -960,3 +960,10 @@ OpenSEO/serp-tracker port phases and are unaffected.
 - `connectors/wix/rankra-app/` — Item SEO Tags bridge; unsupported ops → report mode hint.
 - `docs/wix-api-gaps.md` — STATIC_PAGE / BLOG_POST / PRODUCT coverage.
 - `app/lib/tools/site/wix.ts`.
+
+
+## Rankra Phase 11 — GitHub connector
+
+- `connectors/github/rankra-app/` — PR-only writes, framework detect, fake git store.
+- `docs/github-connector.md` — branch policy, revert = revert PR.
+- `app/lib/tools/site/github.ts`.

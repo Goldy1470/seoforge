@@ -15,3 +15,6 @@ Placeholder. Phase 0: no production deploy.
 
 ## Wix (Phase 10)
 - HMAC invoke allowlist; OAuth tokens on app host.
+
+## GitHub (Phase 11)
+- No direct default-branch push; signed invoke allowlist.

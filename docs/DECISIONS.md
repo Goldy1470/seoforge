@@ -50,3 +50,6 @@ D-013: Webflow via Data API v2 only; JSON-LD through page `custom_code`; site-wi
 
 
 D-014: Wix writes limited to Item SEO Tags API (full tag list replace); llms + redirects skipped with report-mode instructions; product alt verified per store.
+
+
+D-015: GitHub path never commits to default branch; all site changes via `rankra/*` branch + PR; hosted app uses GitHub App (contents + pull_requests write).

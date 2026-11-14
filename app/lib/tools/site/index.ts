@@ -5,3 +5,4 @@ export * from "./wordpress";
 export * from "./shopify";
 export * from "./webflow";
 export * from "./wix";
+export * from "./github";
