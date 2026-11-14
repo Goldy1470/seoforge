@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   push:
@@ -34,7 +34,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
-wordpress-phpunit:
+
+  wordpress-phpunit:
     runs-on: ubuntu-latest
     defaults:
       run:
