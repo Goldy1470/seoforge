@@ -861,3 +861,24 @@ OpenSEO/serp-tracker port phases and are unaffected.
 - Named slice check before the change: the three date-sensitive
   targets -> 41 passed; re-verified after the config change
   (`tests/test_bot_ingest.py` -> 25 passed).
+
+
+## Rankra Phase 1 — core port (TypeScript)
+
+### Ported to `app/lib/core`
+- On-page six rules, outcomes measurement windows/verdicts, opportunity dedupe scoring
+- PAA slugify/intent/cluster/page grouping (pure)
+- JSON-LD FAQ/product validators (subset of legacy `struct.py`)
+- Product-description opening gate (simplified attribute lexicon; extend to full `product_description.py` lexicon in 1.1)
+- Safe URL/IP public-address checks (sync; no live HTTP in tests)
+- Platform detection heuristics, robots.txt parse, llms.txt generator, HTML extract (cheerio)
+- AI bot registry load + token-boundary match (`data/ai_bots.json`)
+
+### Explicitly NOT ported (per product spec)
+- CLI, MCP server, legacy dashboard/FastAPI, tenancy billing shell
+- 11 SERP scraping providers, browser automation, directory auto-submit
+- OpenSEO passthrough, Merchant Center feed, faceted nav, Preferred Sources, Brave submit
+- Full crawl worker, GSC sync, site_audit DB-backed technical report (DB layer is Phase 2+)
+
+### Rubric
+- `data/rubric.json` copied; deterministic signal evaluators not fully ported in Phase 1 — tracked as Phase 1.1 to avoid shipping a partial score as production truth.

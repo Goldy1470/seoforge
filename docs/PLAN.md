@@ -10,7 +10,7 @@ After each phase: tests green → commit → docs → **stop** until you say **c
 - [x] CI: legacy pytest + app lint/test
 - [x] `docs/PLAN.md`, `docs/DECISIONS.md`, `SECURITY.md`, `deploy.md` stubs
 
-## Phase 1 — Core port (`/app/lib/core`)
+## Phase 1 — Core port (`/app/lib/core`) [done]
 ## Phase 2 — Supabase + Clerk orgs/RLS
 ## Phase 3 — Tool layer (`data.*`, `google.*`, `site.*`, `billing.*`)
 ## Phase 4 — WordPress connector
@@ -28,3 +28,9 @@ After each phase: tests green → commit → docs → **stop** until you say **c
 ## Phase 16 — Hardening (no deploy)
 
 Next: **Phase 1** — port core logic; update `docs/port-notes.md` with drops.
+
+
+### Phase 1 notes
+- Pure TS modules + Vitest under `app/lib/core`.
+- Full 34 rubric deterministic signals: **Phase 1.1** (scoring shell + data in place; evaluators port next).
+- Async safe-fetch HTTP hops: stubbed in TS (URL/IP checks ported); full fetch in Phase 3 tool layer.
