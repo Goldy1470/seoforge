@@ -17,7 +17,7 @@ After each phase: tests green → commit → docs → **stop** until you say **c
 ## Phase 4 — WordPress connector [done]
 ## Phase 5 — Agent + Trigger.dev jobs [done]
 ## Phase 6 — App UI + onboarding + email [done]
-## Phase 7 — Dodo billing [done] [done]
+## Phase 7 — Dodo billing [done]
 ## Phase 8 — Shopify
 ## Phase 9 — Webflow
 ## Phase 10 — Wix
