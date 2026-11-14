@@ -923,3 +923,11 @@ OpenSEO/serp-tracker port phases and are unaffected.
 - Zod-validated plan schema; `createFakePlanner` for CI; Anthropic `claude-opus-5-5` id reserved (live `generateObject` in Phase 6).
 - `jobs/trigger/*.ts` — Trigger.dev v4 `schemaTask` definitions (stubs use fakes until site wiring).
 - Vitest end-to-end weekly cycle with fake data, google, site connectors.
+
+
+## Rankra Phase 6 — app UI
+
+- Clerk auth (`middleware.ts`, sign-in/up), app shell + dashboard, onboarding wizard, stub pages (approvals, reports, alerts, settings, team, billing).
+- API routes `/api/onboarding/detect` and `/api/onboarding/baseline` — offline platform heuristics + rubric baseline (no live fetch in CI).
+- `lib/email/*` — weekly, approval, alert templates + fake mailer (no live SMTP in tests).
+- SPF/DKIM/DMARC notes appended to `docs/deploy.md`.
