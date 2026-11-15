@@ -11,7 +11,7 @@ export default function HomePage() {
         </p>
       </div>
       <div className="flex flex-wrap gap-3">
-        <Link href="/sign-up" className="rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white">
+        <Link href="/scan" className="rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white">
           Start free scan
         </Link>
         <Link href="/sign-in" className="rounded-lg border border-zinc-300 px-5 py-2.5 text-sm font-medium">

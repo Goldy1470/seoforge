@@ -967,3 +967,10 @@ OpenSEO/serp-tracker port phases and are unaffected.
 - `connectors/github/rankra-app/` — PR-only writes, framework detect, fake git store.
 - `docs/github-connector.md` — branch policy, revert = revert PR.
 - `app/lib/tools/site/github.ts`.
+
+
+## Rankra Phase 12 — report mode
+
+- `app/lib/report/*` — rubric → prioritized fixes, platform click-paths, fix bundle files.
+- Public `/scan`, `POST /api/report/audit`, `POST /api/report/bundle`.
+- Squarespace / unsupported platforms: instructions + bundle (no connector writes).

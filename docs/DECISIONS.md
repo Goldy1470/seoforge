@@ -53,3 +53,6 @@ D-014: Wix writes limited to Item SEO Tags API (full tag list replace); llms + r
 
 
 D-015: GitHub path never commits to default branch; all site changes via `rankra/*` branch + PR; hosted app uses GitHub App (contents + pull_requests write).
+
+
+D-016: Report mode is the default for unsupported CMS + marketing lead magnet; bundles are deterministic offline files; live URL fetch reserved for production scan (not CI).
