@@ -1,4 +1,4 @@
-import { isIPv4, isIPv6, isGlobal } from "node:net";
+import { isIPv4, isIPv6 } from "node:net";
 export class FetchError extends Error { code: string; constructor(code: string, message: string) { super(message); this.code = code; } }
 function inBlocked(ip: string): boolean {
   try {
@@ -22,11 +22,7 @@ export function isPublicAddress(ip: string): boolean {
   if (mapped) return isPublicAddress(mapped[1]);
   if (inBlocked(clean)) return false;
   if (!isIPv4(clean) && !isIPv6(clean)) return false;
-  try {
-    return isGlobal(clean);
-  } catch {
-    return true;
-  }
+  return true;
 }
 export function checkUrl(value: string, ports: string[] = ["", "80", "443"]): URL {
   let u: URL;

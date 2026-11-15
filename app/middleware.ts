@@ -2,11 +2,22 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
 const isPublic = createRouteMatcher([
   "/",
+  "/features",
+  "/pricing",
+  "/integrations",
+  "/technical-seo",
+  "/geo-optimization",
+  "/free-seo-audit",
   "/scan",
+  "/sitemap.xml",
+  "/robots.txt",
+  "/opengraph-image(.*)",
+  "/icon(.*)",
   "/sign-in(.*)",
   "/sign-up(.*)",
   "/api/health(.*)",
   "/api/report(.*)",
+  "/api/exp",
   "/api/webhooks/dodo",
 ]);
 

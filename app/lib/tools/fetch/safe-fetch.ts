@@ -38,6 +38,75 @@ function pinUrl(url: URL, ip: string): string {
   return url.toString().replace(host, netloc);
 }
 
+const USER_AGENT = "RankraBot/1.0";
+
+/**
+ * Real network path. Connects to the already-validated IP while keeping the
+ * hostname for the Host header, TLS SNI and certificate checks, so DNS cannot
+ * be swapped between validation and connection.
+ */
+async function pinnedRequest(url: URL, ip: string, timeoutMs: number, maxBytes: number): Promise<Response> {
+  const mod = url.protocol === "https:" ? await import("node:https") : await import("node:http");
+  const zlib = await import("node:zlib");
+  const family = ip.includes(":") ? 6 : 4;
+  return new Promise<Response>((resolve, reject) => {
+    const req = mod.request(
+      url,
+      {
+        method: "GET",
+        headers: {
+          "User-Agent": USER_AGENT,
+          Accept: "text/html,application/xhtml+xml,*/*;q=0.8",
+          "Accept-Encoding": "gzip, deflate, br",
+        },
+        lookup: (_host, options, cb) => {
+          if (typeof options === "object" && options.all) cb(null, [{ address: ip, family }]);
+          else cb(null, ip, family);
+        },
+      },
+      (msg) => {
+        const enc = String(msg.headers["content-encoding"] ?? "").toLowerCase();
+        const stream =
+          enc === "gzip"
+            ? msg.pipe(zlib.createGunzip())
+            : enc === "br"
+              ? msg.pipe(zlib.createBrotliDecompress())
+              : enc === "deflate"
+                ? msg.pipe(zlib.createInflate())
+                : msg;
+        const chunks: Buffer[] = [];
+        let size = 0;
+        stream.on("data", (c: Buffer) => {
+          size += c.length;
+          if (size > maxBytes) {
+            req.destroy();
+            reject(new FetchError("too_large", "Response too large"));
+            return;
+          }
+          chunks.push(c);
+        });
+        stream.on("error", () => reject(new FetchError("http_error", "Could not read the response")));
+        stream.on("end", () => {
+          const headers = new Headers();
+          for (const [k, v] of Object.entries(msg.headers)) {
+            if (k === "content-encoding" || k === "content-length" || v == null) continue;
+            headers.set(k, Array.isArray(v) ? v.join(", ") : v);
+          }
+          const status = msg.statusCode ?? 502;
+          const noBody = status === 204 || status === 304 || (status >= 300 && status < 400);
+          resolve(new Response(noBody ? null : Buffer.concat(chunks), { status, headers }));
+        });
+      },
+    );
+    req.setTimeout(timeoutMs, () => {
+      req.destroy();
+      reject(new FetchError("timeout", "Fetch timed out"));
+    });
+    req.on("error", () => reject(new FetchError("unreachable", "Could not connect")));
+    req.end();
+  });
+}
+
 export async function safeFetch(urlInput: string, opts: SafeFetchOptions = {}): Promise<SafeFetchResult> {
   const fetchFn = opts.fetch ?? fetch;
   const resolve = opts.resolveHost ?? defaultResolve;
@@ -53,20 +122,25 @@ export async function safeFetch(urlInput: string, opts: SafeFetchOptions = {}): 
     if (!ips.length) throw new FetchError("unreachable", "Could not resolve host");
     const ip = ips.find((a) => isPublicAddress(a)) ?? ips[0]!;
     if (!isPublicAddress(ip)) throw new FetchError("blocked", "Resolved to a non-public address");
-    const pinned = pinUrl(current, ip);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
     let res: Response;
-    try {
-      res = await fetchFn(pinned, {
-        redirect: "manual",
-        signal: controller.signal,
-        headers: { Host: current.hostname, "User-Agent": "RankraBot/1.0" },
-      });
-    } catch {
-      throw new FetchError("timeout", "Fetch timed out");
-    } finally {
-      clearTimeout(timer);
+    if (opts.fetch) {
+      // Injected fetch (tests): address the validated IP directly.
+      const pinned = pinUrl(current, ip);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        res = await fetchFn(pinned, {
+          redirect: "manual",
+          signal: controller.signal,
+          headers: { Host: current.hostname, "User-Agent": USER_AGENT },
+        });
+      } catch {
+        throw new FetchError("timeout", "Fetch timed out");
+      } finally {
+        clearTimeout(timer);
+      }
+    } else {
+      res = await pinnedRequest(current, ip, timeoutMs, maxBytes);
     }
 
     if (res.status >= 300 && res.status < 400) {

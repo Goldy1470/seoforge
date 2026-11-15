@@ -1,25 +1,24 @@
 import { NextResponse } from "next/server";
 import { buildReportMode } from "@/lib/report";
-
-const SAMPLE = `<html><head><title>Scan</title><meta name="description" content="Desc"><link rel="canonical" href="https://example.com/"></head><body><h1>H</h1></body></html>`;
+import { fetchPageForAudit, PageFetchError } from "@/lib/report/fetch-page";
 
 export async function POST(req: Request) {
-  const body = (await req.json()) as { url?: string; html?: string; email?: string };
+  const body = (await req.json().catch(() => ({}))) as { url?: string; html?: string; email?: string };
   const url = body.url?.trim();
-  if (!url) return NextResponse.json({ error: "url required" }, { status: 400 });
+  if (!url) return NextResponse.json({ error: "Enter a website address." }, { status: 400 });
+
   try {
-    new URL(url);
-  } catch {
-    return NextResponse.json({ error: "invalid url" }, { status: 400 });
+    // `html` lets callers audit markup they already hold; otherwise fetch the live page.
+    const page = body.html ? { url, html: body.html, headers: {} } : await fetchPageForAudit(url);
+    const result = buildReportMode(page);
+    return NextResponse.json({
+      ...result,
+      lead: body.email ? { email: body.email, captured: true } : undefined,
+      bundle: undefined,
+      bundleAvailable: true,
+    });
+  } catch (err) {
+    if (err instanceof PageFetchError) return NextResponse.json({ error: err.message }, { status: err.status });
+    return NextResponse.json({ error: "The audit failed. Try again in a moment." }, { status: 500 });
   }
-  const result = buildReportMode({
-    url,
-    html: body.html ?? SAMPLE,
-  });
-  return NextResponse.json({
-    ...result,
-    lead: body.email ? { email: body.email, captured: true } : undefined,
-    bundle: undefined,
-    bundleAvailable: true,
-  });
 }

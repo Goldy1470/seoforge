@@ -1,5 +1,7 @@
 import type { Platform } from "@/lib/core/platform/detect";
 
+const FALLBACK = "Use your CMS SEO panel or HTML head tags";
+
 const PATHS: Partial<Record<Platform, string>> = {
   squarespace: "Pages → page → SEO → page title / description",
   wix: "Marketing & SEO → SEO Tools → SEO Settings (per page)",
@@ -7,11 +9,10 @@ const PATHS: Partial<Record<Platform, string>> = {
   shopify: "Products/Pages → Search engine listing",
   wordpress: "Post/Page → Yoast/Rank Math sidebar (or use Rankra plugin)",
   custom: "Edit HTML <title> and meta description in your template",
-  unknown: "Use your CMS SEO panel or HTML head tags",
 };
 
 export function clickPathFor(platform: Platform, topic: "title" | "description" | "schema" | "robots"): string {
-  const base = PATHS[platform] ?? PATHS.unknown!;
+  const base = PATHS[platform] ?? FALLBACK;
   if (topic === "robots") {
     return platform === "wordpress"
       ? "Rankra plugin or SEO plugin → robots"

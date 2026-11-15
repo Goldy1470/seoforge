@@ -1,5 +1,5 @@
 import { checkUsageAgainstPlan, zeroUsage } from "@/lib/tools/billing";
-import type { PlanConfig } from "@/lib/tools/billing/plans";
+import type { PlanConfig } from "@/lib/tools/billing/types";
 import { planById } from "@/lib/tools/billing/plans";
 
 export function canRunCitationCheck(planId: string, checksThisMonth: number): { allowed: boolean; reason?: string } {

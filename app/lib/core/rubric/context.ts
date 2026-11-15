@@ -63,8 +63,8 @@ export function auditContextFromHtml(
   const $ = cheerio.load(html);
   const $text = cheerio.load(html);
   $text("script, style, noscript, template, svg").remove();
-  const body = $text("body").length ? $text("body") : $text.root();
-  let extracted = body.text().replace(/\s+/g, " ").trim();
+  const bodyText = $text("body").length ? $text("body").text() : $text.root().text();
+  let extracted = bodyText.replace(/\s+/g, " ").trim();
   if (opts.text !== undefined) extracted = opts.text;
   const word_count = extracted ? extracted.split(/\s+/).length : 0;
   return {
