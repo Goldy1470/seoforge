@@ -23,12 +23,12 @@ After each phase: tests green → commit → docs → **stop** until you say **c
 ## Phase 10 — Wix [done]
 ## Phase 11 — GitHub PR connector [done]
 ## Phase 12 — Report mode [done]
-## Phase 13 — AI citation tracking
+## Phase 13 — AI citation tracking [done]
 ## Phase 14 — Bot log ingest
 ## Phase 15 — Agency white-label
 ## Phase 16 — Hardening (no deploy)
 
-Next: **Phase 13** — AI citation tracking.
+Next: **Phase 14** — Bot log ingest.
 
 
 ### Phase 1 notes

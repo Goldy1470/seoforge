@@ -56,3 +56,6 @@ D-015: GitHub path never commits to default branch; all site changes via `rankra
 
 
 D-016: Report mode is the default for unsupported CMS + marketing lead magnet; bundles are deterministic offline files; live URL fetch reserved for production scan (not CI).
+
+
+D-017: AI citations via treg AIO + official API answer checks only; UI labels API answers; monthly caps enforced per plan; weak states feed agent opportunities.

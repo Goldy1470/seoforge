@@ -6,6 +6,7 @@ const nav = [
   { href: "/onboarding", label: "Onboarding" },
   { href: "/approvals", label: "Approvals" },
   { href: "/reports", label: "Reports" },
+  { href: "/citations", label: "Citations" },
   { href: "/alerts", label: "Alerts" },
   { href: "/settings", label: "Settings" },
   { href: "/team", label: "Team" },

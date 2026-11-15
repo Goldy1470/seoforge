@@ -974,3 +974,10 @@ OpenSEO/serp-tracker port phases and are unaffected.
 - `app/lib/report/*` — rubric → prioritized fixes, platform click-paths, fix bundle files.
 - Public `/scan`, `POST /api/report/audit`, `POST /api/report/bundle`.
 - Squarespace / unsupported platforms: instructions + bundle (no connector writes).
+
+
+## Rankra Phase 13 — AI citation tracking
+
+- `app/lib/citations/*` — AIO + API answer parsing, weekly state, plan caps, opportunities.
+- APIs `POST /api/citations/run`, `GET /api/citations/status`; UI `/citations` with disclaimer.
+- Seeds from GSC-shaped + PAA queries; fakes only in CI.
