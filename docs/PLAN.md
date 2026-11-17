@@ -13,6 +13,9 @@ After each phase: tests green → commit → docs → **stop** until you say **c
 ## Phase 1 — Core port (`/app/lib/core`) [done]
 - [x] Phase 1.1 — 34 rubric signals + scorer
 ## Phase 2 — Supabase + Clerk orgs/RLS [done]
+- Prompt 1 completion: tenant-scoped repositories, resumable persisted agent runs,
+  and an idempotent change log are implemented; integration isolation checks run
+  when local Supabase test credentials are configured.
 ## Phase 3 — Tool layer (`data.*`, `google.*`, `site.*`, `billing.*`) [done]
 ## Phase 4 — WordPress connector [done]
 ## Phase 5 — Agent + Trigger.dev jobs [done]

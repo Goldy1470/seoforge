@@ -39,29 +39,29 @@ export async function runWeeklyCycle(
     }
   }
 
-  const run = await deps.store.create(payload.orgId, payload.siteId, DEFAULT_LIMITS);
+  const run = await deps.store.create(payload.orgId, payload.siteId, DEFAULT_LIMITS, payload);
   const usage = { ...run.usage };
 
   if (payload.killSwitch) {
-    await deps.store.setStep(run.runId, "aborted", { reason: "kill_switch" });
+    await deps.store.setStep(payload.orgId, run.runId, "aborted", { reason: "kill_switch" }, usage);
     return { runId: run.runId, report: "Run aborted (kill switch).", aborted: "kill_switch" };
   }
 
-  await deps.store.setStep(run.runId, "observe");
+  await deps.store.setStep(payload.orgId, run.runId, "observe", {}, usage);
   const observation = await observe(deps, payload.orgId, payload.siteId);
   usage.pagesFetched += 1;
 
-  await deps.store.setStep(run.runId, "plan");
+  await deps.store.setStep(payload.orgId, run.runId, "plan", {}, usage);
   const { plan, tokensUsed } = await deps.planner.plan(observation, 5);
   usage.llmTokens += tokensUsed;
 
   const exceeded = limitExceeded(usage, run.limits);
   if (exceeded) {
-    await deps.store.setStep(run.runId, "aborted", { reason: exceeded });
+    await deps.store.setStep(payload.orgId, run.runId, "aborted", { reason: exceeded }, usage);
     return { runId: run.runId, report: `Run aborted: ${exceeded}.`, aborted: exceeded };
   }
 
-  await deps.store.setStep(run.runId, "act");
+  await deps.store.setStep(payload.orgId, run.runId, "act", {}, usage);
   const guardCtx: SiteGuardrails = {
     orgId: payload.orgId,
     siteId: payload.siteId,
@@ -76,12 +76,12 @@ export async function runWeeklyCycle(
   const act = await actOnPlan(deps.site, guardCtx, plan.opportunities, usage);
   usage.changes += act.applied + act.drafts;
 
-  await deps.store.setStep(run.runId, "verify");
+  await deps.store.setStep(payload.orgId, run.runId, "verify", {}, usage);
   const verify = verifyChanges(act);
 
-  await deps.store.setStep(run.runId, "report");
+  await deps.store.setStep(payload.orgId, run.runId, "report", {}, usage);
   const report = buildWeeklyReport({ observation, plan, act, verify });
-  await deps.store.setStep(run.runId, "completed", { report });
+  await deps.store.setStep(payload.orgId, run.runId, "completed", { report }, usage);
 
   return { runId: run.runId, report };
 }

@@ -1,7 +1,7 @@
 import { schemaTask } from "@trigger.dev/sdk";
 import { z } from "zod";
 import { runWeeklyCycle } from "../../app/lib/agent/cycle";
-import { createMemoryAgentRunStore } from "../../app/lib/agent/store";
+import { createAgentRunStore } from "../../app/lib/agent/store";
 import { createFakePlanner } from "../../app/lib/agent/llm";
 import { createFakeSiteConnector } from "../../app/lib/tools/site/fake";
 import { createFakeGsc } from "../../app/lib/tools/google/fake";
@@ -20,7 +20,7 @@ export const weeklySiteRun = schemaTask({
   retry: { maxAttempts: 2 },
   run: async (payload) => {
     return runWeeklyCycle(payload, {
-      store: createMemoryAgentRunStore(),
+      store: createAgentRunStore(),
       planner: createFakePlanner(),
       site: createFakeSiteConnector(),
       gsc: createFakeGsc(),

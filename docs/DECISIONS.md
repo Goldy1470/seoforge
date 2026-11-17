@@ -59,3 +59,5 @@ D-016: Report mode is the default for unsupported CMS + marketing lead magnet; b
 
 
 D-017: AI citations via treg AIO + official API answer checks only; UI labels API answers; monthly caps enforced per plan; weak states feed agent opportunities.
+
+D-018: Agent persistence uses explicit `org_id` filters in every repository call, including service-role access. Change rows are created in `pending` state before a connector write and use `(org_id, run_id + opportunity_id + field)` idempotency keys; run payload, usage, limits, and step are stored together for restart recovery.
