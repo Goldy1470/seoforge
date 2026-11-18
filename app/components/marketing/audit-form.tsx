@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { GATE_FREE_FIXES } from "@/lib/experiments";
-import { track, useVariant } from "@/lib/experiments/client";
+import { getVisitorId, track, useVariant } from "@/lib/experiments/client";
 
 const EXP = "audit_paywall" as const;
 /** Module-level so remounts during hydration cannot double-count an exposure. */
@@ -126,7 +126,7 @@ export function AuditForm() {
   const platform = result ? (PLATFORM_LABEL[result.platform] ?? null) : null;
   const gated = variant === "gate" && (result?.fixes.length ?? 0) > GATE_FREE_FIXES;
   const lockedCount = gated && result ? result.fixes.length - GATE_FREE_FIXES : 0;
-  const signupHref = `/sign-up?from=audit${variant ? `&v=${variant}` : ""}`;
+  const signupHref = `/sign-up?from=audit${variant ? `&v=${variant}` : ""}${result ? `&url=${encodeURIComponent(result.url)}&visitor=${encodeURIComponent(getVisitorId())}` : ""}`;
   const onSignup = () => {
     if (variant) track(EXP, variant, "signup_click");
   };

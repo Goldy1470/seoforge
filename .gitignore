@@ -13,3 +13,5 @@ app/.env.local
 legacy/data/*.db
 legacy/data/*.db-*
 
+/jobs/node_modules/
+supabase/.temp/

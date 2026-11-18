@@ -6,7 +6,7 @@ import { assign, EXPERIMENTS, type EventName, type ExperimentKey } from "./index
 const STORAGE_KEY = "rankra_vid";
 let cached: string | null = null;
 
-function visitorId(): string {
+export function getVisitorId(): string {
   if (cached) return cached;
   let id: string | null = null;
   try {
@@ -28,13 +28,13 @@ const subscribe = () => () => {};
 export function useVariant(key: ExperimentKey): string | null {
   return useSyncExternalStore(
     subscribe,
-    () => assign(EXPERIMENTS[key], visitorId()),
+    () => assign(EXPERIMENTS[key], getVisitorId()),
     () => null,
   );
 }
 
 export function track(key: ExperimentKey, variant: string, event: EventName, meta?: Record<string, string | number>) {
-  const body = JSON.stringify({ experiment: key, variant, event, visitorId: visitorId(), meta });
+  const body = JSON.stringify({ experiment: key, variant, event, visitorId: getVisitorId(), meta });
   try {
     if (navigator.sendBeacon?.("/api/exp", new Blob([body], { type: "application/json" }))) return;
   } catch {

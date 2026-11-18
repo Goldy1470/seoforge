@@ -24,11 +24,10 @@ final class RestController
         $this->secret = $secret;
         $this->journal = $journal ?? new Journal();
         $this->nonceSeen = $nonceSeen ?? static function (string $nonce): bool {
-            if (isset(self::$usedNonces[$nonce])) {
+            if (!function_exists('rankra_connector_nonce_seen')) {
                 return true;
             }
-            self::$usedNonces[$nonce] = time();
-            return false;
+            return \rankra_connector_nonce_seen($nonce);
         };
     }
 

@@ -20,7 +20,7 @@ export const EXPERIMENTS = {
 
 export type ExperimentKey = keyof typeof EXPERIMENTS;
 
-export const EVENT_NAMES = ["exposure", "signup_click", "bundle_click"] as const;
+export const EVENT_NAMES = ["exposure", "signup_click", "bundle_click", "signup_completed"] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 
 /** How many fixes the gated variant shows in full. */

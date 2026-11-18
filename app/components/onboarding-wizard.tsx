@@ -1,155 +1,197 @@
 "use client";
 
-import { useState } from "react";
-import { ONBOARDING_STEPS, type OnboardingDraft } from "@/lib/onboarding/steps";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { isVariant, type EventName } from "@/lib/experiments";
+import type { OnboardingDraft } from "@/lib/onboarding/steps";
+import { onboardingResumeStep } from "@/lib/onboarding/pairing";
 
-const defaultDraft: OnboardingDraft = {
-  url: "",
-  platform: null,
-  autonomy: "auto_low",
-  protectedPaths: "",
-  dryRun: true,
-};
+type Site = { id: string; url: string; platform: string; status: string; settings?: Record<string, unknown> };
+type Baseline = { summary: string; score: number | null; fixes: Array<{ key: string; label: string; status: string; recommendation: string; evidence: Record<string, unknown> }> };
+const initialDraft: OnboardingDraft = { url: "", platform: null, autonomy: "auto_low", protectedPaths: "", dryRun: true };
+const labels = ["Your site", "Connect platform", "Google Search Console", "Guardrails", "First report"];
+const descriptions = ["Add the public URL you want Rankra to look after.", "Connect WordPress or continue in report mode.", "Link the Google data Rankra uses to measure results.", "Choose what Rankra may change and which pages it must leave alone.", "Run a read-only audit of your real home page."];
+
+async function jsonRequest(url: string, body?: unknown) {
+  const response = await fetch(url, body === undefined ? { cache: "no-store" } : {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  const json = await response.json() as Record<string, unknown>;
+  if (!response.ok) throw new Error(typeof json.error === "string" ? json.error : "Request failed");
+  return json;
+}
 
 export function OnboardingWizard() {
+  const search = useSearchParams();
+  const handoffUrl = search.get("url") ?? "";
+  const handoffVisitor = search.get("visitor") ?? "";
+  const handoffVariant = search.get("v") ?? "";
+  const gscReturn = search.get("gsc") === "connected";
+  const isAuditHandoff = search.get("from") === "audit";
   const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<OnboardingDraft>(defaultDraft);
-  const [baseline, setBaseline] = useState<string | null>(null);
+  const [draft, setDraft] = useState<OnboardingDraft>({ ...initialDraft, url: handoffUrl });
+  const [site, setSite] = useState<Site | null>(null);
+  const [pairing, setPairing] = useState<{ code: string; expiresAt: string; appUrl: string } | null>(null);
+  const [baseline, setBaseline] = useState<Baseline | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const tracked = useRef(false);
+
+  useEffect(() => {
+    if (!isAuditHandoff || tracked.current || !isVariant("audit_paywall", handoffVariant) || !/^[\w-]{8,64}$/.test(handoffVisitor)) return;
+    tracked.current = true;
+    const key = `rankra_signup_completed_${handoffVisitor}`;
+    try { if (sessionStorage.getItem(key)) return; } catch { /* continue without session storage */ }
+    try { sessionStorage.setItem(key, "1"); } catch { /* continue without session storage */ }
+    const payload = JSON.stringify({ experiment: "audit_paywall", variant: handoffVariant, event: "signup_completed" satisfies EventName,
+      visitorId: handoffVisitor, meta: { source: "free_audit" } });
+    void fetch("/api/exp", { method: "POST", headers: { "content-type": "application/json" }, body: payload, keepalive: true });
+  }, [handoffVariant, handoffVisitor, isAuditHandoff]);
+
+  useEffect(() => {
+    let live = true;
+    void jsonRequest("/api/onboarding/sites").then(async (data) => {
+      if (!live) return;
+      const sites = data.sites as Site[] | undefined;
+      const existing = handoffUrl ? sites?.find((item) => new URL(item.url).host === new URL(handoffUrl).host) : sites?.[0];
+      if (!existing) return;
+      setSite(existing);
+      setDraft((old) => {
+        const onboarding = existing.settings?.onboarding as Record<string, unknown> | undefined;
+        return { ...old, url: old.url || existing.url, platform: existing.platform as OnboardingDraft["platform"],
+          autonomy: (onboarding?.autonomy as OnboardingDraft["autonomy"]) ?? old.autonomy,
+          protectedPaths: Array.isArray(onboarding?.protectedPaths) ? (onboarding.protectedPaths as string[]).join("\n") : old.protectedPaths,
+          dryRun: typeof onboarding?.dryRun === "boolean" ? onboarding.dryRun : old.dryRun };
+      });
+      const progress = (existing.settings?.onboarding as Record<string, unknown> | undefined)?.step;
+      const resumeStep = onboardingResumeStep({ step: progress, siteStatus: existing.status });
+      setStep(gscReturn ? 3 : resumeStep);
+      if (gscReturn) void saveProgress(existing.id, "guardrails");
+      if (resumeStep === 4) {
+        const saved = await jsonRequest(`/api/onboarding/baseline?siteId=${encodeURIComponent(existing.id)}`).catch(() => null);
+        if (live && saved) setBaseline(saved as Baseline);
+      }
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [handoffUrl, gscReturn]);
+
+  async function saveProgress(siteId: string, value: "connect" | "google" | "guardrails" | "baseline" | "complete") {
+    await jsonRequest("/api/onboarding/progress", { siteId, step: value });
+  }
+
+  async function advanceTo(next: number, value: "google" | "guardrails") {
+    if (site) await saveProgress(site.id, value);
+    setStep(next);
+  }
 
   async function detect() {
-    setLoading(true);
+    setLoading(true); setError(null); setNotice(null);
     try {
-      const res = await fetch("/api/onboarding/detect", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url: draft.url }),
-      });
-      const json = (await res.json()) as { platform: string };
-      setDraft((d) => ({ ...d, platform: json.platform as OnboardingDraft["platform"] }));
+      const detected = await jsonRequest("/api/onboarding/detect", { url: draft.url }) as { platform: string };
+      const saved = await jsonRequest("/api/onboarding/sites", { url: draft.url, platform: detected.platform, auditUrl: isAuditHandoff ? draft.url : undefined }) as { site: Site };
+      setSite(saved.site);
+      setDraft((old) => ({ ...old, url: saved.site.url, platform: detected.platform as OnboardingDraft["platform"] }));
       setStep(1);
-    } finally {
-      setLoading(false);
-    }
+      if (detected.platform === "wordpress") await createPairing(saved.site.id);
+      else setNotice(`${detected.platform} uses report mode during onboarding. Rankra will show fixes and platform instructions without changing your site.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save this site"); }
+    finally { setLoading(false); }
+  }
+
+  async function createPairing(siteId = site?.id) {
+    if (!siteId) return;
+    setError(null);
+    try {
+      const data = await jsonRequest("/api/onboarding/pairing", { siteId }) as { code: string; expiresAt: string; appUrl: string };
+      setPairing(data);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not create a pairing code"); }
+  }
+
+  async function checkConnection() {
+    if (!site) return;
+    setLoading(true); setError(null);
+    try {
+      const data = await jsonRequest("/api/onboarding/sites") as { sites: Site[] };
+      const updated = data.sites.find((candidate) => candidate.id === site.id);
+      if (updated?.status === "active") { await saveProgress(site.id, "google"); setSite(updated); setStep(2); setNotice("WordPress is connected."); }
+      else setNotice("Rankra has not received the connection yet. Finish Connect in WordPress, then check again.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not check the connection"); }
+    finally { setLoading(false); }
+  }
+
+  async function connectGoogle() {
+    if (!site) return;
+    setLoading(true); setError(null);
+    try {
+      const data = await jsonRequest("/api/onboarding/gsc", {}) as { configured: boolean; url?: string; message?: string };
+      if (data.url) window.location.assign(data.url);
+      else { await saveProgress(site.id, "guardrails"); setNotice(data.message ?? "Continue without Search Console."); setStep(3); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not start Search Console connection"); }
+    finally { setLoading(false); }
+  }
+
+  async function saveGuardrails() {
+    if (!site) return;
+    setLoading(true); setError(null);
+    try {
+      await jsonRequest("/api/onboarding/settings", { siteId: site.id, autonomy: draft.autonomy,
+        protectedPaths: draft.protectedPaths.split("\n").map((path) => path.trim()).filter(Boolean), dryRun: draft.dryRun });
+      setStep(4);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save guardrails"); }
+    finally { setLoading(false); }
   }
 
   async function runBaseline() {
-    setLoading(true);
+    if (!site) return;
+    setLoading(true); setError(null);
     try {
-      const res = await fetch("/api/onboarding/baseline", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url: draft.url }),
-      });
-      const json = (await res.json()) as { summary: string };
-      setBaseline(json.summary);
-      setStep(ONBOARDING_STEPS.length - 1);
-    } finally {
-      setLoading(false);
-    }
+      const data = await jsonRequest("/api/onboarding/baseline", { siteId: site.id }) as Baseline;
+      setBaseline(data);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not run the baseline audit"); }
+    finally { setLoading(false); }
   }
 
-  const current = ONBOARDING_STEPS[step];
-
+  const report = baseline;
   return (
     <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
-      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-        Step {step + 1} of {ONBOARDING_STEPS.length} — {current.title}
-      </p>
-      <p className="mt-2 text-sm text-zinc-600">{current.description}</p>
-
-      {step === 0 && (
-        <div className="mt-4 space-y-3">
-          <input
-            className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
-            placeholder="https://your-site.com"
-            value={draft.url}
-            onChange={(e) => setDraft({ ...draft, url: e.target.value })}
-          />
-          <button
-            type="button"
-            disabled={!draft.url || loading}
-            onClick={detect}
-            className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            Detect platform
-          </button>
-        </div>
-      )}
-
-      {step === 1 && (
-        <div className="mt-4 text-sm">
-          <p>
-            Detected: <strong>{draft.platform}</strong>
-          </p>
-          <p className="mt-2 text-zinc-600">{current.connectHint(draft.platform)}</p>
-          <button type="button" className="mt-4 rounded-lg border px-4 py-2 text-sm" onClick={() => setStep(2)}>
-            I connected the site
-          </button>
-        </div>
-      )}
-
-      {step === 2 && (
-        <div className="mt-4 space-y-2 text-sm text-zinc-600">
-          <p>Connect Search Console and GA4 via Composio (OAuth). Coming in settings after first save.</p>
-          <button type="button" className="rounded-lg border px-4 py-2 text-sm" onClick={() => setStep(3)}>
-            Continue
-          </button>
-        </div>
-      )}
-
-      {step === 3 && (
-        <div className="mt-4 space-y-3 text-sm">
-          <label className="block">
-            Autonomy
-            <select
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2"
-              value={draft.autonomy}
-              onChange={(e) => setDraft({ ...draft, autonomy: e.target.value as OnboardingDraft["autonomy"] })}
-            >
-              <option value="approve_all">Approve everything</option>
-              <option value="auto_low">Auto low-risk only</option>
-              <option value="auto_all_auto">Auto all AUTO tier</option>
-            </select>
-          </label>
-          <label className="block">
-            Protected paths (one per line)
-            <textarea
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2"
-              rows={3}
-              value={draft.protectedPaths}
-              onChange={(e) => setDraft({ ...draft, protectedPaths: e.target.value })}
-            />
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={draft.dryRun}
-              onChange={(e) => setDraft({ ...draft, dryRun: e.target.checked })}
-            />
-            Dry-run (recommended)
-          </label>
-          <button type="button" className="rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white" onClick={() => setStep(4)}>
-            Save guardrails
-          </button>
-        </div>
-      )}
-
-      {step === 4 && (
-        <div className="mt-4 space-y-3">
-          <button
-            type="button"
-            disabled={loading}
-            onClick={runBaseline}
-            className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            Run baseline audit
-          </button>
-          {baseline && (
-            <pre className="whitespace-pre-wrap rounded-lg bg-zinc-100 p-3 text-xs">{baseline}</pre>
-          )}
-        </div>
-      )}
+      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Step {step + 1} of {labels.length} — {labels[step]}</p>
+      <p className="mt-2 text-sm text-zinc-600">{descriptions[step]}</p>
+      {isAuditHandoff && <p className="mt-3 rounded-lg bg-lime-50 p-3 text-sm text-zinc-800">Your free audit is ready to continue here. Add the site to generate the full report with every finding and recommendation.</p>}
+      {step === 0 && <div className="mt-4 space-y-3">
+        <input className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm" placeholder="https://your-site.com" value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} />
+        <button type="button" disabled={!draft.url || loading} onClick={detect} className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{loading ? "Saving site…" : "Detect and save site"}</button>
+      </div>}
+      {step === 1 && <div className="mt-4 space-y-3 text-sm">
+        <p>Detected: <strong>{draft.platform}</strong> — {site?.url}</p>
+        {draft.platform === "wordpress" ? <>
+          <p><a className="underline" href="/rankra-connector.zip" download>Download the Rankra Connector plugin</a>, install and activate it, then open <strong>Settings → Rankra Connector</strong> in WordPress.</p>
+          {pairing ? <div className="rounded-lg border bg-zinc-50 p-4"><p className="text-xs text-zinc-500">One-time code · expires {new Date(pairing.expiresAt).toLocaleTimeString()}</p><code className="my-2 block break-all text-xl font-semibold tracking-widest">{pairing.code}</code><p>In the plugin settings, set the Rankra app URL to <code>{pairing.appUrl}</code> and paste this code. It can be used once.</p></div> : <button type="button" className="rounded border px-3 py-2" onClick={() => createPairing()}>Create pairing code</button>}
+          <button type="button" disabled={loading} className="rounded border px-3 py-2" onClick={checkConnection}>{loading ? "Checking…" : "I connected WordPress — check"}</button>
+        </> : <>
+          <p>Onboarding is in report mode for this platform. Rankra will show all findings and platform-specific steps without writing to the site.</p>
+          <button type="button" className="rounded-lg bg-zinc-900 px-4 py-2 text-white" onClick={() => void advanceTo(2, "google")}>Continue in report mode</button>
+        </>}
+      </div>}
+      {step === 2 && <div className="mt-4 space-y-3 text-sm text-zinc-600">
+        <p>Connect Search Console so weekly reports can measure clicks, impressions, and ranking changes. Rankra links it to your organization account.</p>
+        <button type="button" disabled={loading} className="rounded-lg bg-zinc-900 px-4 py-2 text-white disabled:opacity-50" onClick={connectGoogle}>{loading ? "Preparing…" : "Connect Google Search Console"}</button>
+        <button type="button" className="ml-2 rounded-lg border px-4 py-2" onClick={() => void advanceTo(3, "guardrails")}>Continue without Google</button>
+      </div>}
+      {step === 3 && <div className="mt-4 space-y-3 text-sm">
+        <label className="block">Autonomy<select className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2" value={draft.autonomy} onChange={(e) => setDraft({ ...draft, autonomy: e.target.value as OnboardingDraft["autonomy"] })}>
+          <option value="approve_all">Approve everything</option><option value="auto_low">Auto low-risk only</option><option value="auto_all_auto">Auto all AUTO tier</option></select></label>
+        <label className="block">Protected paths (one per line)<textarea className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2" rows={3} value={draft.protectedPaths} onChange={(e) => setDraft({ ...draft, protectedPaths: e.target.value })} /></label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={draft.dryRun} onChange={(e) => setDraft({ ...draft, dryRun: e.target.checked })} />Dry-run (recommended; no site writes)</label>
+        <button type="button" disabled={!site || loading} className="rounded-lg bg-zinc-900 px-4 py-2 text-white disabled:opacity-50" onClick={saveGuardrails}>{loading ? "Saving…" : "Save guardrails"}</button>
+      </div>}
+      {step === 4 && <div className="mt-4 space-y-3">
+        {!report && <button type="button" disabled={!site || loading} onClick={runBaseline} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{loading ? "Auditing the real site…" : "Run dry-run baseline"}</button>}
+        {report && <><div className="rounded-lg bg-lime-50 p-4"><p className="text-sm font-semibold">Here is what Rankra would change</p><pre className="mt-2 whitespace-pre-wrap text-xs">{report.summary}</pre><p className="mt-2 text-xs">Score: {report.score == null ? "n/a" : `${Math.round(report.score * 100)}%`} · {report.fixes.length} findings · dry-run, no site changes made</p></div>
+          {report.fixes.length ? <ul className="space-y-2">{report.fixes.map((fix) => <li key={fix.key} className="rounded-lg border p-3"><p className="font-medium">{fix.label} <span className="text-xs uppercase text-amber-700">{fix.status}</span></p><p className="mt-1 text-sm text-zinc-600">{fix.recommendation}</p><pre className="mt-1 whitespace-pre-wrap text-xs text-zinc-500">{JSON.stringify(fix.evidence, null, 2)}</pre></li>)}</ul> : <p className="rounded border p-3 text-sm">No immediate fixes found on the home page.</p>}</>}
+      </div>}
+      {notice && <p className="mt-3 rounded-lg bg-zinc-50 p-3 text-sm text-zinc-700">{notice}</p>}
+      {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     </div>
   );
 }

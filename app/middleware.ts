@@ -18,6 +18,8 @@ const isPublic = createRouteMatcher([
   "/api/health(.*)",
   "/api/report(.*)",
   "/api/exp",
+  "/api/onboarding/pair",
+  "/api/onboarding/disconnect",
   "/api/webhooks/dodo",
 ]);
 
