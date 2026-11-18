@@ -28,6 +28,8 @@ export type ObservedPage = {
   metaDescription: string | null;
   rubricScore: number | null;
   wordCount: number | null;
+  /** Short in-memory source sample used only for deterministic proposal checks; omitted from snapshots and planner input. */
+  sourceTextSample?: string;
   findings: ObservationFinding[];
   metrics: { current: GscMetrics | null; previous: GscMetrics | null };
   primaryQuery: string | null;
@@ -385,6 +387,7 @@ export async function observe(deps: ObserveDeps, orgId: string, siteId: string, 
         metaDescription: null,
         rubricScore: null,
         wordCount: null,
+        sourceTextSample: undefined,
         findings: [{ source: "fetch", check: "safe_fetch", status: "warn", detail: message, evidence: {} }],
         metrics: { current: matchingMetrics(gsc.pageCurrent, canonical), previous: matchingMetrics(gsc.pagePrevious, canonical) },
         primaryQuery: null,
@@ -425,6 +428,7 @@ export async function observe(deps: ObserveDeps, orgId: string, siteId: string, 
       metaDescription: parsed.metaDesc ?? null,
       rubricScore: rubric.score.total_score,
       wordCount: parsed.wordCount,
+      sourceTextSample: $("body").text().replace(/\s+/g, " ").trim().slice(0, 12_000),
       findings,
       metrics: { current: matchingMetrics(gsc.pageCurrent, canonicalFinal), previous: matchingMetrics(gsc.pagePrevious, canonicalFinal) },
       primaryQuery,

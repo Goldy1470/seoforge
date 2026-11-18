@@ -2,7 +2,7 @@ import { schemaTask } from "@trigger.dev/sdk";
 import { z } from "zod";
 import { runWeeklyCycle } from "../../app/lib/agent/cycle";
 import { createAgentRunStore } from "../../app/lib/agent/store";
-import { createFakePlanner } from "../../app/lib/agent/llm";
+import { createAnthropicPlanner } from "../../app/lib/agent/llm";
 import { loadSiteContext } from "../../app/lib/agent/context";
 import { createSiteConnector } from "../../app/lib/tools/site/factory";
 import { createComposioGsc } from "../../app/lib/tools/google/composio";
@@ -55,8 +55,9 @@ export const weeklySiteRun = schemaTask({
     };
     return runWeeklyCycle(effectivePayload, {
       store: createAgentRunStore(),
-      planner: createFakePlanner(),
+      planner: createAnthropicPlanner(),
       ...(repositories ? { opportunityRepository: repositories.opportunities } : {}),
+      ...(repositories ? { llmUsageRepository: repositories.llmUsage } : {}),
       site,
       siteContext: context,
       ...(gsc ? { gsc } : {}),

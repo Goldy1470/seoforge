@@ -39,6 +39,7 @@ After the runtime completion prompts: **Phase 14** — Bot log ingest.
 - [x] Prompt 1 — Persist agent runs and change logs in Supabase.
 - [x] Prompt 2 — Observe real site pages and Search Console data.
 - [x] Prompt 3 — Turn findings into ranked opportunities.
+- [x] Prompt 4 — Add structured Claude planning with deterministic proposal validation and a no-key report-only fallback.
 
 
 ### Phase 1 notes

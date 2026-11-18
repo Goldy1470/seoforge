@@ -67,3 +67,5 @@ D-019: Site context reads are organization-scoped. The service-only Vault RPC re
 D-020: Site observations prefer connector URLs and sitemap URLs with Search Console impressions, deduplicate on canonical URL, and cap page fetches and optional Treg market queries by run and plan budgets. Market lookups are disabled unless a market location is configured.
 
 D-021: Findings map to one-field opportunities, scored by impact per effort with traffic and page-importance weighting. Open opportunities deduplicate by site, target page, field, and type; first-seen time survives refreshes, while protected paths and owner-excluded topics are filtered before planner input.
+
+D-022: Planner output uses Vercel AI SDK structured generation and contains only selected opportunity ids, plain-language reasons, and optional text values. Target, field, action, and risk tier are reconstructed deterministically from the stored candidate; generated text is checked against length, repetition, source claims, and detected page language. If no Anthropic key or token budget is available, the run uses score-ranked report-only candidates.
