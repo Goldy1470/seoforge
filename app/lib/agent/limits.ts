@@ -8,9 +8,9 @@ export const DEFAULT_LIMITS: RunLimits = {
 };
 
 export function limitExceeded(usage: RunUsage, limits: RunLimits): string | null {
-  if (usage.changes >= limits.maxChanges) return "Max changes per run";
-  if (usage.pagesFetched >= limits.maxPagesFetched) return "Max pages fetched";
-  if (usage.llmTokens >= limits.maxLlmTokens) return "Max LLM tokens";
-  if (usage.dataSpendMicro >= limits.maxDataSpendMicro) return "Max data spend";
+  if (usage.changes > limits.maxChanges) return "Max changes per run";
+  if (usage.pagesFetched > limits.maxPagesFetched) return "Max pages fetched";
+  if (usage.llmTokens > limits.maxLlmTokens) return "Max LLM tokens";
+  if (usage.dataSpendMicro > limits.maxDataSpendMicro) return "Max data spend";
   return null;
 }

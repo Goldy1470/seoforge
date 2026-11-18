@@ -56,10 +56,10 @@ export function createComposioGsc(deps: ComposioDeps): GoogleSearchConsole {
       );
       return (data?.rows ?? []).map((r) => ({
         keys: r.keys ?? [],
-        clicks: r.clicks ?? 0,
-        impressions: r.impressions ?? 0,
-        ctr: r.ctr ?? 0,
-        position: r.position ?? 0,
+        clicks: typeof r.clicks === "number" ? r.clicks : null,
+        impressions: typeof r.impressions === "number" ? r.impressions : null,
+        ctr: typeof r.ctr === "number" ? r.ctr : null,
+        position: typeof r.position === "number" ? r.position : null,
       })) satisfies GscQueryRow[];
     },
     async inspectUrl(siteUrl, inspectionUrl, ctx) {

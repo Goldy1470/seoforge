@@ -19,6 +19,8 @@ After each phase: tests green → commit → docs → **stop** until you say **c
 ## Phase 3 — Tool layer (`data.*`, `google.*`, `site.*`, `billing.*`) [done]
 ## Phase 4 — WordPress connector [done]
 ## Phase 5 — Agent + Trigger.dev jobs [done]
+- Runtime completion Prompt 2: real per-site context and observation are now
+  wired into the weekly task; content fetches are capped by plan/run budgets.
 ## Phase 6 — App UI + onboarding + email [done]
 ## Phase 7 — Dodo billing [done]
 ## Phase 8 — Shopify [done]
@@ -31,7 +33,12 @@ After each phase: tests green → commit → docs → **stop** until you say **c
 ## Phase 15 — Agency white-label
 ## Phase 16 — Hardening (no deploy)
 
-Next: **Phase 14** — Bot log ingest.
+After the runtime completion prompts: **Phase 14** — Bot log ingest.
+
+## Runtime completion prompts
+- [x] Prompt 1 — Persist agent runs and change logs in Supabase.
+- [x] Prompt 2 — Observe real site pages and Search Console data.
+- [ ] Prompt 3 — Turn findings into ranked opportunities.
 
 
 ### Phase 1 notes

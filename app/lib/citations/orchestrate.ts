@@ -43,7 +43,7 @@ export async function runWeeklyCitationBatch(input: {
     },
     { orgId: input.orgId },
   );
-  const gscQueries = seedQueriesFromGsc(analytics.map((r) => ({ query: r.keys[0] ?? "", clicks: r.clicks })));
+  const gscQueries = seedQueriesFromGsc(analytics.map((r) => ({ query: r.keys[0] ?? "", clicks: r.clicks ?? undefined })));
   const paa = seedQueriesFromPaa([
     { question: "best affordable SEO agent", seed: "seo", parent: null, depth: 0, cluster: "seo agent", intent: "commercial" },
   ]);

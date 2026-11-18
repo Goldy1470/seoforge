@@ -1,7 +1,6 @@
-import { TREG_ENDPOINTS } from "./catalog";
+import { TREG_ENDPOINTS, type TregEndpointId } from "./catalog";
 import { tregCall, type TregDeps } from "./treg-client";
 import type {
-  AiOverviewResult,
   BacklinkSummary,
   DataCallContext,
   DataProvider,
@@ -27,9 +26,19 @@ function pickItems(data: unknown): unknown[] {
 }
 
 export function createTregDataProvider(deps: TregDeps): DataProvider {
+  let spendMicro = 0;
+  const call = async <T>(endpointId: TregEndpointId, body: unknown, ctx: DataCallContext) =>
+    tregCall<T>(endpointId, body, ctx, {
+      ...deps,
+      onCost: async (record) => {
+        spendMicro += record.costMicro;
+        await deps.onCost?.(record);
+      },
+    });
   return {
+    getSpendMicro: () => spendMicro,
     async keywordVolume(keywords, ctx) {
-      const { data } = await tregCall(TREG_ENDPOINTS.keywordVolume, { keywords }, ctx, deps);
+      const { data } = await call(TREG_ENDPOINTS.keywordVolume, { keywords }, ctx);
       return pickItems(data).map((row) => {
         const r = row as { keyword?: string; search_volume?: number; cpc?: number };
         return {
@@ -40,11 +49,10 @@ export function createTregDataProvider(deps: TregDeps): DataProvider {
       });
     },
     async serpOrganic(keyword, locationCode, ctx) {
-      const { data } = await tregCall(
+      const { data } = await call(
         TREG_ENDPOINTS.serpOrganic,
         { keyword, location_code: locationCode, language_code: "en" },
         ctx,
-        deps,
       );
       return pickItems(data).map((row, i) => {
         const r = row as { rank_absolute?: number; title?: string; url?: string; description?: string };
@@ -57,7 +65,7 @@ export function createTregDataProvider(deps: TregDeps): DataProvider {
       });
     },
     async backlinksSummary(target, ctx) {
-      const { data } = await tregCall(TREG_ENDPOINTS.backlinksSummary, { target }, ctx, deps);
+      const { data } = await call(TREG_ENDPOINTS.backlinksSummary, { target }, ctx);
       const item = pickItems(data)[0] as { referring_domains?: number; backlinks?: number; rank?: number } | undefined;
       return {
         referringDomains: item?.referring_domains ?? null,
@@ -66,13 +74,13 @@ export function createTregDataProvider(deps: TregDeps): DataProvider {
       } satisfies BacklinkSummary;
     },
     async backlinkCompetitors(domain, ctx) {
-      const { data } = await tregCall(TREG_ENDPOINTS.backlinkCompetitors, { target: domain }, ctx, deps);
+      const { data } = await call(TREG_ENDPOINTS.backlinkCompetitors, { target: domain }, ctx);
       return pickItems(data)
         .map((r) => (r as { domain?: string }).domain)
         .filter((d): d is string => typeof d === "string");
     },
     async rankedKeywords(domain, ctx) {
-      const { data } = await tregCall(TREG_ENDPOINTS.rankedKeywords, { target: domain }, ctx, deps);
+      const { data } = await call(TREG_ENDPOINTS.rankedKeywords, { target: domain }, ctx);
       return pickItems(data).map((row, i) => {
         const r = row as { keyword_data?: { keyword?: string }; rank_absolute?: number; url?: string };
         return {
@@ -83,7 +91,7 @@ export function createTregDataProvider(deps: TregDeps): DataProvider {
       });
     },
     async aiOverviewCitations(query, ctx) {
-      const { data } = await tregCall(TREG_ENDPOINTS.aiOverviewSerpApi, { q: query, hl: "en", gl: "us" }, ctx, deps);
+      const { data } = await call(TREG_ENDPOINTS.aiOverviewSerpApi, { q: query, hl: "en", gl: "us" }, ctx);
       const aio = (data as { ai_overview?: { references?: { title?: string; link?: string; source?: string }[] } })
         .ai_overview;
       const refs = (aio?.references ?? []).map((ref) => ({

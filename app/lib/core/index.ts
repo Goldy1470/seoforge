@@ -3,6 +3,7 @@ export * from "./outcomes/measurement";
 export * from "./opportunities/score";
 export * from "./paa/grouping";
 export * from "./schema/json-ld";
+export * from "./technical";
 export * from "./platform/detect";
 export * from "./robots/parse";
 export * from "./llms/generate";

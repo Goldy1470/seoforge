@@ -20,6 +20,7 @@ export type AiCitationRef = { title?: string; url: string; source?: string };
 export type AiOverviewResult = { query: string; references: AiCitationRef[]; raw?: unknown };
 
 export interface DataProvider {
+  getSpendMicro?(): number;
   keywordVolume(keywords: string[], ctx: DataCallContext): Promise<KeywordVolumeRow[]>;
   serpOrganic(keyword: string, locationCode: number, ctx: DataCallContext): Promise<SerpRow[]>;
   backlinksSummary(target: string, ctx: DataCallContext): Promise<BacklinkSummary>;

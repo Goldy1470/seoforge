@@ -12,7 +12,7 @@ export type TregDeps = {
   token: string;
   baseUrl?: string;
   fetch?: typeof fetch;
-  onCost?: (record: DataCostRecord) => void;
+  onCost?: (record: DataCostRecord) => void | Promise<void>;
 };
 
 export async function tregCall<T = unknown>(
@@ -46,7 +46,7 @@ export async function tregCall<T = unknown>(
 
   const data = (await res.json()) as T;
   if (deps.onCost && costMicro > 0) {
-    deps.onCost({ endpointId, costMicro, orgId: ctx.orgId, siteId: ctx.siteId });
+    await deps.onCost({ endpointId, costMicro, orgId: ctx.orgId, siteId: ctx.siteId });
   }
   return { data, costMicro, endpointId };
 }

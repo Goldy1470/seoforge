@@ -1,5 +1,5 @@
 import { DEFAULT_LIMITS, limitExceeded } from "./limits";
-import { observe, type ObserveDeps } from "./observe";
+import { compactObservationSnapshot, observe, type ObserveDeps } from "./observe";
 import type { Planner } from "./llm";
 import { actOnPlan } from "./act";
 import { verifyChanges } from "./verify";
@@ -48,10 +48,11 @@ export async function runWeeklyCycle(
   }
 
   await deps.store.setStep(payload.orgId, run.runId, "observe", {}, usage);
-  const observation = await observe(deps, payload.orgId, payload.siteId);
-  usage.pagesFetched += 1;
+  const observation = await observe(deps, payload.orgId, payload.siteId, run.limits);
+  usage.pagesFetched += observation.budgetUsed.pagesFetched;
+  usage.dataSpendMicro += observation.budgetUsed.dataSpendMicro;
 
-  await deps.store.setStep(payload.orgId, run.runId, "plan", {}, usage);
+  await deps.store.setStep(payload.orgId, run.runId, "plan", { observation: compactObservationSnapshot(observation) }, usage);
   const { plan, tokensUsed } = await deps.planner.plan(observation, 5);
   usage.llmTokens += tokensUsed;
 

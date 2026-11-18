@@ -1,6 +1,6 @@
 export type GoogleCallContext = { orgId: string; connectedAccountId?: string };
 
-export type GscQueryRow = { keys: string[]; clicks: number; impressions: number; ctr: number; position: number };
+export type GscQueryRow = { keys: string[]; clicks: number | null; impressions: number | null; ctr: number | null; position: number | null };
 
 export interface GoogleSearchConsole {
   listSites(ctx: GoogleCallContext): Promise<{ siteUrl: string; permissionLevel?: string }[]>;
