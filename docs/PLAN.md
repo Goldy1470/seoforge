@@ -42,6 +42,10 @@ After the runtime completion prompts: **Phase 14** — Bot log ingest.
 - [x] Prompt 4 — Add structured Claude planning with deterministic proposal validation and a no-key report-only fallback.
 - [x] Prompt 5 — Apply changes with write-ahead logging, guarded approvals, safety checks, and undo.
 - [x] Prompt 6 — Show scoped owner data, approvals, change history, and site settings.
+- [x] Prompt 7 — Measure outcomes and send weekly reports.
+- [x] Prompt 8 — Schedule resumable weekly and daily agent runs.
+- [x] Prompt 9 — Complete self-serve WordPress onboarding and pairing.
+- [x] Prompt 10 — Add local WordPress/Yoast end-to-end coverage (local E2E passed twice consecutively, including write, draft-only, replay, and undo checks).
 
 
 ### Phase 1 notes

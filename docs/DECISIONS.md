@@ -73,3 +73,5 @@ D-022: Planner output uses Vercel AI SDK structured generation and contains only
 D-023: Every write requires a scoped pending change row before calling the site connector. Dry runs end at preview status; approval-tier changes are staged only through an explicit connector draft capability and otherwise remain proposal-only. Post-write checks use safeFetch and auto-revert failed status, indexing, or structured-data checks. Undo uses the stored platform change id and is idempotent.
 
 D-024: Owner pages read tenant data through repositories scoped to the Clerk organization. Mutation actions independently verify an owner/admin role and re-read the target row in that organization; client-submitted objects never determine ownership. App navigation uses the marketing paper/ink/lime palette and adapts to narrow screens.
+
+D-025: Local WordPress E2E uses `@wordpress/env` with a local-only fixture signing key, Yoast SEO, and local Supabase. The test injects a deterministic planner, runs the actual weekly cycle with writes enabled, persists run/change rows, and verifies connector writes, draft-only proposals, replay idempotency, and undo without calling vendor APIs.

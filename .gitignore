@@ -15,3 +15,4 @@ legacy/data/*.db-*
 
 /jobs/node_modules/
 supabase/.temp/
+supabase/.branches/

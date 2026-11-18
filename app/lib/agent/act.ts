@@ -120,9 +120,13 @@ export async function actOnPlan(
     let editFields: SeoFields | null = null;
     if (opportunity.action === "set_schema") {
       after = organizationJsonLd(deps.siteName ?? new URL(ref.url).hostname, ref.url);
+    } else if (opportunity.action === "set_alt" && typeof opportunity.proposedValue === "string") {
+      after = opportunity.proposedValue;
+    } else if (opportunity.action === "create_draft" && typeof opportunity.proposedValue === "string") {
+      after = opportunity.proposedValue;
     } else {
       editFields = proposedFields(opportunity);
-      if (opportunity.action === "set_alt" || opportunity.action === "create_draft" || !editFields) { result.skipped += 1; continue; }
+      if (!editFields) { result.skipped += 1; continue; }
       after = Object.values(editFields)[0] ?? null;
     }
     const before = resolvedBefore(fields, opportunity);
@@ -150,6 +154,28 @@ export async function actOnPlan(
     }
     if (logged.status === "preview") { result.changeIds.push(logged.id); result.previews += 1; continue; }
     if (logged.status === "failed" || logged.status === "reverted") { result.skipped += 1; continue; }
+
+    if (opportunity.action === "create_draft") {
+      if (guardrails.dryRun) {
+        await deps.changeLog.markPreview(guardrails.orgId, logged.id);
+        result.changeIds.push(logged.id);
+        result.previews += 1;
+        continue;
+      }
+      try {
+        const draft = await site.createDraft({ ...ref, title: opportunity.title }, String(after));
+        await deps.changeLog.markDraft(guardrails.orgId, logged.id, draft.changeId);
+        if (deps.approvals) await deps.approvals.insert(guardrails.orgId, {
+          site_id: guardrails.siteId, change_id: logged.id, status: "pending", requested_by: null, decided_by: null, decided_at: null,
+        });
+        result.changeIds.push(logged.id);
+        result.drafts += 1;
+      } catch {
+        await deps.changeLog.markFailed(guardrails.orgId, logged.id);
+        result.skipped += 1;
+      }
+      continue;
+    }
 
     if (guardrails.dryRun) {
       await deps.changeLog.markPreview(guardrails.orgId, logged.id);
@@ -186,6 +212,7 @@ export async function actOnPlan(
         continue;
       }
       if (opportunity.action === "set_schema") write = await site.setSchema(ref, String(after));
+      else if (opportunity.action === "set_alt") write = await site.setAltText(ref, ref.id, String(after));
       else write = await site.setSeoFields(ref, editFields!, decision.effectiveTier);
       if (write.status === "skipped") {
         await deps.changeLog.markFailed(guardrails.orgId, logged.id);

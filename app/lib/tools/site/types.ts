@@ -27,7 +27,7 @@ export interface SiteConnector {
   setSchema(ref: ContentRef, jsonLd: string): Promise<WriteResult>;
   setRobotsRules(rules: string): Promise<WriteResult>;
   setLlmsTxt(body: string): Promise<WriteResult>;
-  createDraft(ref: Partial<ContentRef>, body: string): Promise<WriteResult>;
+  createDraft(ref: Partial<ContentRef> & { title?: string }, body: string): Promise<WriteResult>;
   publishApproved(changeId: string): Promise<WriteResult>;
   setRedirect(from: string, to: string): Promise<WriteResult>;
   revert(changeId: string): Promise<WriteResult>;

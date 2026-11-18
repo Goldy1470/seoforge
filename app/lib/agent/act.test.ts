@@ -109,6 +109,32 @@ describe("act step guardrails and change log", () => {
     expect(events).not.toContain("write");
   });
 
+  it("writes alt text through the connector and logs it", async () => {
+    const events: string[] = [];
+    const { changes } = logger(events);
+    const site = fakeSite(events);
+    site.setAltText = async (ref, imageId, alt) => { void ref; expect(imageId).toBe("42"); expect(alt).toBe("A useful image description"); events.push("altWrite"); return { changeId: "alt-change", status: "applied" }; };
+    const result = await actOnPlan(site, baseGuardrails, [{ ...opp("alt"), action: "set_alt", field: "altText", target: { pageId: "42", kind: "page", url: "https://example.com/page", field: "altText" }, proposedValue: "A useful image description" }], { changes: 0, pagesFetched: 0, llmTokens: 0, dataSpendMicro: 0 }, { runId: "run-1", changeLog: changes, fetcher: goodFetch });
+    expect(events.indexOf("record")).toBeLessThan(events.indexOf("altWrite"));
+    expect(result.applied).toBe(1);
+  });
+
+  it("creates new-page proposals as drafts and keeps dry-run from writing them", async () => {
+    const events: string[] = [];
+    const { changes } = logger(events);
+    const site = fakeSite(events);
+    site.createDraft = async (ref, body) => { expect(ref.title).toBe("New guide"); expect(body).toContain("Draft body"); events.push("createDraft"); return { changeId: "draft-platform-1", status: "draft" }; };
+    const draftOpportunity: PlanOpportunity = { ...opp("new-page", "APPROVAL"), title: "New guide", action: "create_draft", field: "content", proposedValue: "<p>Draft body</p>" };
+    const result = await actOnPlan(site, baseGuardrails, [draftOpportunity], { changes: 0, pagesFetched: 0, llmTokens: 0, dataSpendMicro: 0 }, { runId: "run-1", changeLog: changes });
+    expect(result.drafts).toBe(1);
+    expect(events).toContain("createDraft");
+
+    events.length = 0;
+    const preview = await actOnPlan(site, { ...baseGuardrails, dryRun: true }, [draftOpportunity], { changes: 0, pagesFetched: 0, llmTokens: 0, dataSpendMicro: 0 }, { runId: "run-2", changeLog: changes });
+    expect(preview.previews).toBe(1);
+    expect(events).not.toContain("createDraft");
+  });
+
   it("reverts an applied change and records an audit event; repeated undo is a no-op", async () => {
     const events: string[] = [];
     const { changes } = logger(events);

@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "e2e:wordpress": "npx --yes tsx ../scripts/e2e-wordpress.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.106",

@@ -1,15 +1,10 @@
 import { createHmac, createHash, randomBytes } from "node:crypto";
-import type {
-  ContentRef,
-  RiskTier,
-  SeoFields,
-  SiteConnector,
-  WriteResult,
-} from "./types";
+import type { SeoFields, SiteConnector, WriteResult } from "./types";
 
 export type WordPressConnectorConfig = {
   siteUrl: string;
   signingSecret: string;
+  requestTimeoutMs?: number;
   fetch?: typeof fetch;
 };
 
@@ -41,6 +36,7 @@ async function invoke(
   const fetchFn = cfg.fetch ?? fetch;
   const res = await fetchFn(url, {
     method: "POST",
+    signal: AbortSignal.timeout(cfg.requestTimeoutMs ?? 30_000),
     headers: {
       "content-type": "application/json",
       "x-rankra-timestamp": String(ts),
@@ -62,20 +58,20 @@ export function createWordPressConnector(cfg: WordPressConnectorConfig): SiteCon
     listContent: async () => [],
     getContent: async () => ({}),
     getSeoFields: async (ref) => {
-      const r = (await invoke(cfg, "get_seo", { id: ref.id })) as { fields?: SeoFields };
+      const r = (await invoke(cfg, "get_seo", { id: ref.id, url: ref.url })) as { fields?: SeoFields };
       return r.fields ?? {};
     },
     setSeoFields: async (ref, fields, _tier) => {
-      const r = (await invoke(cfg, "set_seo", { id: ref.id, fields })) as { changeId?: string };
+      const r = (await invoke(cfg, "set_seo", { id: ref.id, url: ref.url, fields })) as { changeId?: string };
       return { changeId: r.changeId ?? `wp_${ref.id}`, status: "applied" } satisfies WriteResult;
     },
     setAltText: async (ref, imageId, alt) => {
-      await invoke(cfg, "set_alt", { id: ref.id, imageId, alt });
-      return { changeId: `alt_${imageId}`, status: "applied" };
+      const r = (await invoke(cfg, "set_alt", { id: ref.id, url: ref.url, imageId, alt })) as { changeId?: string };
+      return { changeId: r.changeId ?? `alt_${imageId}`, status: "applied" };
     },
     setSchema: async (_ref, jsonLd) => {
-      await invoke(cfg, "set_schema", { jsonLd });
-      return { changeId: "schema", status: "applied" };
+      const r = (await invoke(cfg, "set_schema", { jsonLd })) as { changeId?: string };
+      return { changeId: r.changeId ?? "schema", status: "applied" };
     },
     setRobotsRules: async (rules) => {
       await invoke(cfg, "set_robots", { rules });
