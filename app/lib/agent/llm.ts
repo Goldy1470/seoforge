@@ -1,17 +1,19 @@
 import { agentPlanSchema, type AgentPlan, type PlanOpportunity } from "./plan-schema";
 import type { Observation } from "./observe";
+import type { OpportunityCandidate } from "./opportunities";
 
 /** Product model id (Anthropic via Vercel AI SDK in production). */
 export const RANKRA_MODEL_ID = "claude-opus-5-5";
 
 export type Planner = {
-  plan(observation: Observation, cap: number): Promise<{ plan: AgentPlan; tokensUsed: number }>;
+  plan(observation: Observation, cap: number, candidates?: OpportunityCandidate[]): Promise<{ plan: AgentPlan; tokensUsed: number }>;
 };
 
 export function createFakePlanner(opportunities?: PlanOpportunity[]): Planner {
   return {
-    async plan(observation, cap) {
+    async plan(observation, cap, candidates) {
       void observation;
+      void candidates;
       const defaults: PlanOpportunity[] = [
         {
           id: "opp_title",

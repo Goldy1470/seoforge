@@ -56,6 +56,7 @@ export const weeklySiteRun = schemaTask({
     return runWeeklyCycle(effectivePayload, {
       store: createAgentRunStore(),
       planner: createFakePlanner(),
+      ...(repositories ? { opportunityRepository: repositories.opportunities } : {}),
       site,
       siteContext: context,
       ...(gsc ? { gsc } : {}),

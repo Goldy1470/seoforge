@@ -8,6 +8,7 @@ import type { AgentRunStore } from "./store";
 import type { AgentRunPayload } from "./types";
 import type { GuardrailContext as SiteGuardrails } from "../tools/site/types";
 import type { BillingCheckResult } from "../tools/billing/types";
+import { mapObservationToOpportunities, persistAndDedupeOpportunities, type OpportunityRepository } from "./opportunities";
 
 export type BillingGate = () => BillingCheckResult;
 
@@ -16,6 +17,7 @@ export type WeeklyCycleDeps = ObserveDeps & {
   planner: Planner;
   guardrails: Omit<SiteGuardrails, "changesApplied"> & { changesApplied?: number };
   billingGate?: BillingGate;
+  opportunityRepository?: OpportunityRepository;
 };
 
 export type WeeklyCycleResult = {
@@ -52,8 +54,15 @@ export async function runWeeklyCycle(
   usage.pagesFetched += observation.budgetUsed.pagesFetched;
   usage.dataSpendMicro += observation.budgetUsed.dataSpendMicro;
 
-  await deps.store.setStep(payload.orgId, run.runId, "plan", { observation: compactObservationSnapshot(observation) }, usage);
-  const { plan, tokensUsed } = await deps.planner.plan(observation, 5);
+  const mapped = deps.siteContext ? mapObservationToOpportunities(observation, deps.siteContext) : [];
+  const candidates = deps.opportunityRepository && mapped.length
+    ? await persistAndDedupeOpportunities(payload.orgId, payload.siteId, mapped, deps.opportunityRepository, 5)
+    : mapped.slice(0, 5);
+  await deps.store.setStep(payload.orgId, run.runId, "plan", {
+    observation: compactObservationSnapshot(observation),
+    opportunities: candidates,
+  }, usage);
+  const { plan, tokensUsed } = await deps.planner.plan(observation, 5, candidates);
   usage.llmTokens += tokensUsed;
 
   const exceeded = limitExceeded(usage, run.limits);

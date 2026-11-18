@@ -38,7 +38,7 @@ After the runtime completion prompts: **Phase 14** — Bot log ingest.
 ## Runtime completion prompts
 - [x] Prompt 1 — Persist agent runs and change logs in Supabase.
 - [x] Prompt 2 — Observe real site pages and Search Console data.
-- [ ] Prompt 3 — Turn findings into ranked opportunities.
+- [x] Prompt 3 — Turn findings into ranked opportunities.
 
 
 ### Phase 1 notes

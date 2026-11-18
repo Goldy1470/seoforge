@@ -65,3 +65,5 @@ D-018: Agent persistence uses explicit `org_id` filters in every repository call
 D-019: Site context reads are organization-scoped. The service-only Vault RPC reads one secret id from `vault.decrypted_secrets`, runs with a fixed empty search path, and grants execution only to `service_role`. Search Console comparisons use two complete 28-day windows ending three days behind UTC today; missing metrics remain null.
 
 D-020: Site observations prefer connector URLs and sitemap URLs with Search Console impressions, deduplicate on canonical URL, and cap page fetches and optional Treg market queries by run and plan budgets. Market lookups are disabled unless a market location is configured.
+
+D-021: Findings map to one-field opportunities, scored by impact per effort with traffic and page-importance weighting. Open opportunities deduplicate by site, target page, field, and type; first-seen time survives refreshes, while protected paths and owner-excluded topics are filtered before planner input.
