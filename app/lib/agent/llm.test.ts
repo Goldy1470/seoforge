@@ -4,7 +4,7 @@ import type { Observation } from "./observe";
 import { createAnthropicPlanner, createRulesOnlyPlanner } from "./llm";
 
 const candidate = (type: OpportunityCandidate["type"], id = "opp-1", riskTier: OpportunityCandidate["riskTier"] = "APPROVAL"): OpportunityCandidate => ({
-  id, type, target: { pageId: "page-1", url: "https://example.com/service", field: type }, currentValue: "Existing descriptive title for a service",
+  id, type, target: { pageId: "page-1", kind: "page", url: "https://example.com/service", field: type }, currentValue: "Existing descriptive title for a service",
   evidence: { check: "1-title", detail: "Title needs work", source: "on_page", metrics: { current: null, previous: null }, inputs: { impressions: 100, position: 12, clicks: 4, pageImportance: 1 } },
   riskTier, effort: 1, impact: 8, score: 8, title: "Improve this page title", reason: "Title needs work", firstSeenAt: "2026-11-18", lastSeenAt: "2026-11-18",
 });

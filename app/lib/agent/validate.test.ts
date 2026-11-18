@@ -3,7 +3,7 @@ import type { OpportunityCandidate } from "./opportunities";
 import { validateProposal } from "./validate";
 
 const candidate = (type: OpportunityCandidate["type"], currentValue: string | null = "Existing safe value"): OpportunityCandidate => ({
-  id: "opp_1", type, target: { pageId: "p1", url: "https://example.com", field: type }, currentValue,
+  id: "opp_1", type, target: { pageId: "p1", kind: "page", url: "https://example.com", field: type }, currentValue,
   evidence: { check: "check", detail: "detail", source: "on_page", metrics: { current: null, previous: null }, inputs: { impressions: null, position: null, clicks: null, pageImportance: 1 } },
   riskTier: "AUTO", effort: 1, impact: 5, score: 5, title: "Fix page", reason: "Observed issue", firstSeenAt: "2026-01-01", lastSeenAt: "2026-01-01",
 });

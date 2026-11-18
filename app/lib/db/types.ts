@@ -3,7 +3,7 @@ import type { AgentRunState, AgentStep, RunLimits, RunUsage } from "../agent/typ
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 export type RiskTier = "AUTO" | "APPROVAL" | "NEVER";
 export type RunStatus = "pending" | "running" | "waiting_approval" | "completed" | "failed" | "aborted";
-export type ChangeStatus = "pending" | "draft" | "applied" | "reverted" | "failed";
+export type ChangeStatus = "pending" | "preview" | "draft" | "applied" | "reverted" | "failed";
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "expired";
 
 export type TenantRow = { id: string; org_id: string; site_id: string; created_at: string };
@@ -16,6 +16,7 @@ export type SiteChangeRow = TenantRow & {
   target_platform: string; target_kind: string; target_id: string; target_url: string;
   field: string; before_value: Json | null; after_value: Json | null; reason: string | null; idempotency_key: string | null;
   before_snapshot: Json | null; after_snapshot: Json | null;
+  platform_change_id: string | null;
 };
 export type ApprovalRow = TenantRow & {
   change_id: string | null; status: ApprovalStatus; requested_by: string | null;

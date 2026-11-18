@@ -88,6 +88,8 @@ describe("scoped tenant repositories", () => {
     expect(row.idempotency_key).toBe("run_a:opp_a:title");
     await expect(changes.record(input)).rejects.toThrow("duplicate change idempotency key");
     expect((await changes.markApplied("org_a", row.id)).status).toBe("applied");
+    expect((await changes.markPreview("org_a", "row_1")).status).toBe("preview");
+    expect((await changes.get("org_a", "row_1"))?.status).toBe("preview");
     await expect(changes.markDraft("", row.id)).rejects.toThrow("org_id is required");
   });
 

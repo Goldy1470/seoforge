@@ -21,5 +21,9 @@ export function resolveTier(requested: RiskTier, ctx: GuardrailContext): Guardra
 
 export function isProtectedPath(path: string, protectedPaths: string[]): boolean {
   const p = path.replace(/\/$/, "") || "/";
-  return protectedPaths.some((x) => p === x.replace(/\/$/, "") || p.startsWith(`${x.replace(/\/$/, "")}/`));
+  return protectedPaths.some((raw) => {
+    const x = raw.trim().replace(/\/$/, "") || "/";
+    if (x.includes("*")) return new RegExp(`^${x.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}(?:/|$)`).test(p);
+    return p === x || p.startsWith(`${x}/`);
+  });
 }

@@ -16,14 +16,20 @@ export type ChangeInput = {
 };
 
 export function createChangeLog(client: SupabaseClient) {
-  async function mark(orgId: string, changeId: string, status: SiteChangeRow["status"]): Promise<SiteChangeRow> {
+  async function mark(orgId: string, changeId: string, status: SiteChangeRow["status"], platformChangeId?: string): Promise<SiteChangeRow> {
     const org = requireOrgId({ orgId });
-    const { data, error } = await client.from("site_changes").update({ status }).eq("org_id", org).eq("id", changeId).select("*").single();
+    const { data, error } = await client.from("site_changes").update({ status, ...(platformChangeId ? { platform_change_id: platformChangeId } : {}) }).eq("org_id", org).eq("id", changeId).select("*").single();
     if (error) throw new Error(error.message);
     return data as SiteChangeRow;
   }
 
   return {
+    async get(orgId: string, changeId: string): Promise<SiteChangeRow | null> {
+      const org = requireOrgId({ orgId });
+      const { data, error } = await client.from("site_changes").select("*").eq("org_id", org).eq("id", changeId).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data as SiteChangeRow | null;
+    },
     async record(input: ChangeInput): Promise<SiteChangeRow> {
       const orgId = requireOrgId({ orgId: input.orgId });
       const idempotencyKey = `${input.runId}:${input.opportunityId}:${input.field}`;
@@ -44,6 +50,7 @@ export function createChangeLog(client: SupabaseClient) {
         after_snapshot: { [input.field]: input.after },
         reason: input.reason,
         idempotency_key: idempotencyKey,
+        platform_change_id: null,
       }).select("*").single();
       if (error) {
         if (error.code === "23505") throw new Error("duplicate change idempotency key");
@@ -51,8 +58,9 @@ export function createChangeLog(client: SupabaseClient) {
       }
       return data as SiteChangeRow;
     },
-    markApplied: (orgId: string, changeId: string) => mark(orgId, changeId, "applied"),
-    markDraft: (orgId: string, changeId: string) => mark(orgId, changeId, "draft"),
+    markApplied: (orgId: string, changeId: string, platformChangeId?: string) => mark(orgId, changeId, "applied", platformChangeId),
+    markDraft: (orgId: string, changeId: string, platformChangeId?: string) => mark(orgId, changeId, "draft", platformChangeId),
+    markPreview: (orgId: string, changeId: string) => mark(orgId, changeId, "preview"),
     markFailed: (orgId: string, changeId: string) => mark(orgId, changeId, "failed"),
     markReverted: (orgId: string, changeId: string) => mark(orgId, changeId, "reverted"),
   };

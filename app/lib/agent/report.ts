@@ -17,6 +17,7 @@ export function buildWeeklyReport(input: {
     `GSC query rows sampled: ${input.observation.gscRows}`,
     `Planned opportunities: ${input.plan.opportunities.length}`,
     `Applied: ${input.act.applied}, drafts: ${input.act.drafts}, skipped: ${input.act.skipped}`,
+    `Previews: ${input.act.previews}`,
   ];
   if (input.plannerMode === "rules_only") lines.push("AI copy suggestions were unavailable, so proposed text is listed for review without changes.");
   if (input.plannerMode === "token_cap") lines.push("The AI planning budget was reached, so no new copy suggestions were generated.");

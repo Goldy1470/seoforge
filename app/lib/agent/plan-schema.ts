@@ -7,7 +7,7 @@ export const planOpportunitySchema = z.object({
   tier: z.enum(["AUTO", "APPROVAL"]),
   action: z.enum(["set_seo", "set_schema", "set_alt", "create_draft"]),
   field: z.string().optional(),
-  target: z.object({ pageId: z.string(), url: z.string(), field: z.string() }).optional(),
+  target: z.object({ pageId: z.string(), kind: z.enum(["page", "post", "product", "collection"]), url: z.string(), field: z.string() }).optional(),
   currentValue: z.string().nullable().optional(),
   proposedValue: z.string().optional(),
 });

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createAuditLogRepo } from "./audit";
 import { requireOrgId } from "../scope";
 import type { AlertRow, ApprovalRow, AgentRunRow, LlmUsageRow, OpportunityRow, OutcomeRow, ProviderCostRow, ReportRow, SiteChangeRow } from "../types";
 
@@ -65,5 +66,6 @@ export function createRepositories(client: SupabaseClient) {
     llmUsage: createTenantRepo(client, "llm_usage"),
     providerCosts: createTenantRepo(client, "provider_costs"),
     alerts: createTenantRepo(client, "alerts"),
+    auditLog: createAuditLogRepo(client),
   };
 }

@@ -21,6 +21,8 @@ export interface SiteConnector {
   getContent(ref: ContentRef): Promise<{ html?: string; fields?: SeoFields }>;
   getSeoFields(ref: ContentRef): Promise<SeoFields>;
   setSeoFields(ref: ContentRef, fields: SeoFields, tier: RiskTier): Promise<WriteResult>;
+  /** Optional adapter support for a real platform draft; missing means save proposal only. */
+  stageApproval?(ref: ContentRef, field: string, value: string): Promise<WriteResult>;
   setAltText(ref: ContentRef, imageId: string, alt: string): Promise<WriteResult>;
   setSchema(ref: ContentRef, jsonLd: string): Promise<WriteResult>;
   setRobotsRules(rules: string): Promise<WriteResult>;

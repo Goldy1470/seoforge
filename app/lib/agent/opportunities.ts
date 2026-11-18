@@ -7,7 +7,7 @@ export type OpportunityType = "title" | "meta_description" | "alt_text" | "schem
 export type OpportunityCandidate = {
   id: string;
   type: OpportunityType;
-  target: { pageId: string; url: string; field: string };
+  target: { pageId: string; kind: ObservedPage["kind"]; url: string; field: string };
   currentValue: string | null;
   evidence: { check: string; detail: string; source: string; metrics: ObservedPage["metrics"]; inputs: { impressions: number | null; position: number | null; clicks: number | null; pageImportance: number } };
   riskTier: "AUTO" | "APPROVAL" | "NEVER";
@@ -94,7 +94,7 @@ export function mapObservationToOpportunities(observation: Observation, context:
       candidates.push({
         id: `opp_${page.id}_${mapped.type}_${mapped.field}`,
         type: mapped.type,
-        target: { pageId: page.id, url: page.url, field: mapped.field },
+        target: { pageId: page.id, kind: page.kind, url: page.url, field: mapped.field },
         currentValue: valueFor(page, mapped.field),
         evidence: { check: finding.check, detail: finding.detail, source: finding.source, metrics: page.metrics, inputs },
         riskTier: mapped.riskTier,

@@ -1,4 +1,8 @@
 export const CTX = "https://schema.org";
+export function organizationJsonLd(name: string, url: string): string {
+  const parsed = new URL(url);
+  return JSON.stringify({ "@context": CTX, "@type": "Organization", name: name.trim() || parsed.hostname, url: parsed.origin });
+}
 export type FaqInput = { question: string; answer: string } | [string, string];
 export function faq(qa: FaqInput[]) {
   const items = qa.map(p => {

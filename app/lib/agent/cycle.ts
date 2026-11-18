@@ -1,7 +1,7 @@
 import { DEFAULT_LIMITS, limitExceeded } from "./limits";
 import { compactObservationSnapshot, observe, type ObserveDeps } from "./observe";
 import { RANKRA_MODEL_ID, type Planner, type PlannerMode } from "./llm";
-import { actOnPlan } from "./act";
+import { actOnPlan, type ActDeps } from "./act";
 import { verifyChanges } from "./verify";
 import { buildWeeklyReport } from "./report";
 import type { AgentRunStore } from "./store";
@@ -19,6 +19,7 @@ export type WeeklyCycleDeps = ObserveDeps & {
   billingGate?: BillingGate;
   opportunityRepository?: OpportunityRepository;
   llmUsageRepository?: { insert(orgId: string, row: { site_id: string | null; model: string; input_tokens: number; output_tokens: number }): Promise<unknown> };
+  actDeps?: Omit<ActDeps, "runId" | "siteName">;
 };
 
 export type WeeklyCycleResult = {
@@ -105,7 +106,11 @@ export async function runWeeklyCycle(
     autonomy: deps.guardrails.autonomy,
     billingAllowsWrites: deps.billingGate ? deps.billingGate().allowed : true,
   };
-  const act = await actOnPlan(deps.site, guardCtx, plannerResult.mode === "rules_only" ? [] : plan.opportunities, usage);
+  const act = await actOnPlan(deps.site, guardCtx, plannerResult.mode === "rules_only" ? [] : plan.opportunities, usage, {
+    ...deps.actDeps,
+    runId: run.runId,
+    siteName: plannerProfile?.name,
+  });
   usage.changes += act.applied + act.drafts;
 
   await deps.store.setStep(payload.orgId, run.runId, "verify", {}, usage);

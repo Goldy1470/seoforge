@@ -9,6 +9,7 @@ import { createComposioGsc } from "../../app/lib/tools/google/composio";
 import { createTregDataProvider } from "../../app/lib/tools/data/treg-provider";
 import { createServiceClient } from "../../app/lib/db/client";
 import { createRepositories } from "../../app/lib/db/repos";
+import { createChangeLog } from "../../app/lib/db/repos/changes";
 import { DEFAULT_LIMITS } from "../../app/lib/agent/limits";
 
 const payloadSchema = z.object({
@@ -58,6 +59,12 @@ export const weeklySiteRun = schemaTask({
       planner: createAnthropicPlanner(),
       ...(repositories ? { opportunityRepository: repositories.opportunities } : {}),
       ...(repositories ? { llmUsageRepository: repositories.llmUsage } : {}),
+      ...(repositories && db ? { actDeps: {
+        changeLog: createChangeLog(db),
+        approvals: repositories.approvals,
+        alerts: repositories.alerts,
+        auditLog: repositories.auditLog,
+      } } : {}),
       site,
       siteContext: context,
       ...(gsc ? { gsc } : {}),

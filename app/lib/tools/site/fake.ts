@@ -13,6 +13,7 @@ export function createFakeSiteConnector(): SiteConnector {
       store.set(ref.id, { ...store.get(ref.id), ...fields });
       return change();
     },
+    stageApproval: async () => ({ changeId: `draft_${++changeSeq}`, status: "draft" }),
     setAltText: async () => change(),
     setSchema: async () => change(),
     setRobotsRules: async () => change(),
