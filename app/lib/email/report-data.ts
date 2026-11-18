@@ -1,0 +1,26 @@
+import { createRepositories } from "../db/repos";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { buildWeeklyReportSnapshot } from "./weekly-report";
+
+export async function createAndSaveWeeklyReport(input: { db: SupabaseClient; orgId: string; siteId: string; siteName: string; gscConnected: boolean }) {
+  const repos = createRepositories(input.db);
+  const [changes, approvals, alerts, outcomes] = await Promise.all([
+    repos.changes.list(input.orgId, { siteId: input.siteId, limit: 100 }),
+    repos.approvals.list(input.orgId, { siteId: input.siteId, limit: 100 }),
+    repos.alerts.list(input.orgId, { siteId: input.siteId, limit: 50 }),
+    repos.outcomes.list(input.orgId, { siteId: input.siteId, limit: 200 }),
+  ]);
+  const reportWindow = new Date(); reportWindow.setUTCDate(reportWindow.getUTCDate() - 7);
+  const siteChanges = changes.filter((row) => (row.status === "applied" || row.status === "reverted") && row.created_at >= reportWindow.toISOString());
+  const pending = approvals.filter((row) => row.status === "pending");
+  const snapshot = buildWeeklyReportSnapshot({
+    siteName: input.siteName,
+    changes: siteChanges.map((row) => ({ field: row.field, targetUrl: row.target_url, status: row.status })),
+    matured: outcomes.filter((row) => Boolean(row.verdict) && row.verdict !== "not_measurable").map((row) => ({ metric: row.metric, verdict: row.verdict!, targetUrl: changes.find((c) => c.id === row.change_id)?.target_url })),
+    pending: pending.map((row) => ({ title: `Approval ${row.id.slice(0, 8)}`, url: `/approvals` })),
+    alerts: alerts.filter((row) => row.severity !== "resolved").map((row) => ({ message: row.message, severity: row.severity })),
+    gscConnected: input.gscConnected,
+  });
+  const saved = await repos.reports.insert(input.orgId, { site_id: input.siteId, kind: "weekly", payload: snapshot });
+  return { snapshot, reportId: saved.id };
+}

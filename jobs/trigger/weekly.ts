@@ -11,6 +11,8 @@ import { createServiceClient } from "../../app/lib/db/client";
 import { createRepositories } from "../../app/lib/db/repos";
 import { createChangeLog } from "../../app/lib/db/repos/changes";
 import { DEFAULT_LIMITS } from "../../app/lib/agent/limits";
+import { createAndSaveWeeklyReport } from "../../app/lib/email/report-data";
+import { armAppliedOutcomes, createSupabaseOutcomeStore } from "../../app/lib/core/outcomes/service";
 
 const payloadSchema = z.object({
   orgId: z.string(),
@@ -54,7 +56,7 @@ export const weeklySiteRun = schemaTask({
       dryRun: payload.dryRun || context.settings.dryRun,
       killSwitch: payload.killSwitch || context.settings.killSwitch,
     };
-    return runWeeklyCycle(effectivePayload, {
+    const result = await runWeeklyCycle(effectivePayload, {
       store: createAgentRunStore(),
       planner: createAnthropicPlanner(),
       ...(repositories ? { opportunityRepository: repositories.opportunities } : {}),
@@ -79,5 +81,16 @@ export const weeklySiteRun = schemaTask({
         autonomy: context.settings.autonomy,
       },
     });
+    if (repositories && db) {
+      await armAppliedOutcomes(createSupabaseOutcomeStore(db));
+      await createAndSaveWeeklyReport({
+        db,
+        orgId: payload.orgId,
+        siteId: payload.siteId,
+        siteName: String(context.site.settings.site_name ?? context.site.settings.name ?? new URL(context.site.url).hostname),
+        gscConnected: Boolean(gsc),
+      });
+    }
+    return result;
   },
 });

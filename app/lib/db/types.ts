@@ -27,6 +27,7 @@ export type ReportRow = TenantRow & { kind: string; payload: Record<string, unkn
 export type OutcomeRow = TenantRow & {
   change_id: string | null; metric: string; before_value: number | null; after_value: number | null;
   verdict: string | null; measured_at: string | null;
+  before_start?: string | null; before_end?: string | null; after_start?: string | null; after_end?: string | null; due_at?: string | null;
 };
 export type LlmUsageRow = Omit<TenantRow, "site_id"> & {
   site_id: string | null; model: string; input_tokens: number; output_tokens: number;
