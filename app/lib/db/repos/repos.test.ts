@@ -75,7 +75,7 @@ describe("scoped tenant repositories", () => {
     await expect(repo.get("", "r1")).rejects.toThrow("org_id is required");
   });
 
-  it("rejects duplicate change idempotency keys and tracks status", async () => {
+  it("returns the existing change for duplicate idempotency keys and tracks status", async () => {
     const { client } = fakeSupabase();
     const changes = createChangeLog(client);
     const input = {
@@ -86,7 +86,7 @@ describe("scoped tenant repositories", () => {
     const row = await changes.record(input);
     expect(row.status).toBe("pending");
     expect(row.idempotency_key).toBe("run_a:opp_a:title");
-    await expect(changes.record(input)).rejects.toThrow("duplicate change idempotency key");
+    expect((await changes.record(input)).id).toBe(row.id);
     expect((await changes.markApplied("org_a", row.id)).status).toBe("applied");
     expect((await changes.markPreview("org_a", "row_1")).status).toBe("preview");
     expect((await changes.get("org_a", "row_1"))?.status).toBe("preview");

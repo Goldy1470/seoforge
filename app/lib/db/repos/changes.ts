@@ -53,7 +53,11 @@ export function createChangeLog(client: SupabaseClient) {
         platform_change_id: null,
       }).select("*").single();
       if (error) {
-        if (error.code === "23505") throw new Error("duplicate change idempotency key");
+        if (error.code === "23505") {
+          const { data: existing, error: lookupError } = await client.from("site_changes").select("*").eq("org_id", orgId).eq("idempotency_key", idempotencyKey).maybeSingle();
+          if (lookupError) throw new Error(lookupError.message);
+          if (existing) return existing as SiteChangeRow;
+        }
         throw new Error(error.message);
       }
       return data as SiteChangeRow;

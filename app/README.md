@@ -18,7 +18,7 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 ## Email delivery
 
-Set `RESEND_API_KEY` and `EMAIL_FROM` to enable Resend delivery. `EMAIL_FROM` must use a sender domain verified in Resend. Set `EMAIL_ACTION_TOKEN_SECRET` to a random server-only signing secret for approval links, and `NEXT_PUBLIC_APP_URL` to the app's public base URL. Email sending stays disabled when any required mail setting is missing.
+Set `RESEND_API_KEY` and `EMAIL_FROM` to enable Resend delivery. `EMAIL_FROM` must use a sender domain verified in Resend. Set `EMAIL_ACTION_TOKEN_SECRET` to a random server-only signing secret for approval links, and `NEXT_PUBLIC_APP_URL` to the app's public base URL. Set `TRIGGER_SECRET_KEY` to a Trigger.dev API key to enable manual runs and approval waits. Email sending stays disabled when any required mail setting is missing.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

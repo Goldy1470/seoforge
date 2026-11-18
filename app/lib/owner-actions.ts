@@ -15,6 +15,7 @@ export type OwnerActionDeps = {
   loadSite(orgId: string, siteId: string): Promise<OwnerSite>;
   changeLog: ChangeLogPort;
   auditLog: AuditWriter;
+  completeWaitpoint?: (tokenId: string, output: { status: "completed" }) => Promise<unknown>;
 };
 
 export function requireOwnerAdmin(session: OwnerSession): { userId: string; orgId: string } {
@@ -29,6 +30,14 @@ function stringValue(value: unknown): string | null {
 
 function targetKind(value: string): "page" | "post" | "product" | "collection" {
   return value === "post" || value === "product" || value === "collection" ? value : "page";
+}
+
+async function completeApprovalWaitpoint(orgId: string, approval: { site_id: string; waitpoint_token_id?: string | null }, deps: OwnerActionDeps) {
+  if (!approval.waitpoint_token_id || !deps.completeWaitpoint) return;
+  const siblings = await deps.approvals.list(orgId, { siteId: approval.site_id });
+  if (!siblings.some((row) => row.waitpoint_token_id === approval.waitpoint_token_id && row.status === "pending")) {
+    await deps.completeWaitpoint(approval.waitpoint_token_id, { status: "completed" });
+  }
 }
 
 async function applyProposal(change: SiteChangeRow, connector: SiteConnector): Promise<WriteResult | null> {
@@ -73,6 +82,7 @@ export async function approveOwnerChange(session: OwnerSession, approvalId: stri
   }
   await deps.changes.update(actor.orgId, change.id, { status: "applied", platform_change_id: platformChangeId });
   await deps.approvals.update(actor.orgId, approval.id, { status: "approved", decided_by: actor.userId, decided_at: new Date().toISOString() });
+  await completeApprovalWaitpoint(actor.orgId, approval, deps);
   await deps.auditLog.record(actor.orgId, { actorId: actor.userId, action: "approval.approved", targetType: "site_change", targetId: change.id, payload: { siteId: change.site_id } });
   return { handled: true };
 }
@@ -89,6 +99,7 @@ export async function rejectOwnerChange(session: OwnerSession, approvalId: strin
     }
   }
   await deps.approvals.update(actor.orgId, approval.id, { status: "rejected", decided_by: actor.userId, decided_at: new Date().toISOString() });
+  await completeApprovalWaitpoint(actor.orgId, approval, deps);
   await deps.auditLog.record(actor.orgId, { actorId: actor.userId, action: "approval.rejected", targetType: "site_change", targetId: approval.change_id, payload: {} });
   return { handled: true };
 }

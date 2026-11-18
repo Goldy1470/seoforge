@@ -39,7 +39,7 @@ export type ActDeps = {
   auditLog?: AuditWriter;
   fetcher?: (url: string, options?: SafeFetchOptions) => Promise<SafeFetchResult>;
   siteName?: string;
-  isKillSwitchActive?: () => boolean;
+  isKillSwitchActive?: () => boolean | Promise<boolean>;
 };
 
 function currentValue(fields: SeoFields, field: string): string | null {
@@ -103,7 +103,7 @@ export async function actOnPlan(
   const fetcher = deps.fetcher ?? safeFetch;
 
   for (const opportunity of opportunities) {
-    if (deps.isKillSwitchActive?.() ?? guardrails.killSwitch) { result.skipped += 1; break; }
+    if ((await deps.isKillSwitchActive?.()) ?? guardrails.killSwitch) { result.skipped += 1; break; }
     if (!isRiskTier(opportunity.tier)) { result.skipped += 1; continue; }
     const ref = refFor(opportunity);
     if (!ref || !ref.url || !opportunity.field) { result.skipped += 1; continue; }
@@ -140,6 +140,16 @@ export async function actOnPlan(
     };
     if (!deps.changeLog) { result.skipped += 1; continue; }
     const logged = await deps.changeLog.record(changeInput);
+
+    if (logged.status === "applied") { result.changeIds.push(logged.id); result.applied += 1; continue; }
+    if (logged.status === "draft") {
+      if (decision.effectiveTier === "APPROVAL" && deps.approvals) await deps.approvals.insert(guardrails.orgId, {
+        site_id: guardrails.siteId, change_id: logged.id, status: "pending", requested_by: null, decided_by: null, decided_at: null,
+      });
+      result.changeIds.push(logged.id); result.drafts += 1; continue;
+    }
+    if (logged.status === "preview") { result.changeIds.push(logged.id); result.previews += 1; continue; }
+    if (logged.status === "failed" || logged.status === "reverted") { result.skipped += 1; continue; }
 
     if (guardrails.dryRun) {
       await deps.changeLog.markPreview(guardrails.orgId, logged.id);

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { getOwnerSites } from "@/lib/owner-data";
-import { saveSiteSettingsAction } from "../actions";
+import { runSiteNowAction, saveSiteSettingsAction } from "../actions";
 
 function lines(value: unknown): string {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string").join("\n") : "";
@@ -34,6 +34,11 @@ async function SettingsData() {
         <label className="flex items-start gap-3 text-sm"><input name="killSwitch" type="checkbox" defaultChecked={settings.kill_switch === true} className="mt-1 size-4 accent-[var(--color-rust)]" /><span><strong>Pause all site activity</strong><span className="mt-1 block text-xs text-mute">Stops scheduled changes and observation runs for this site.</span></span></label>
       </div>
       <button type="submit" className="btn btn-ink">Save settings</button>
+    </form>
+    <form action={runSiteNowAction} className="sheet max-w-3xl p-5 sm:p-7">
+      <input type="hidden" name="siteId" value={site.id} />
+      <h2 className="h-lg">Run now</h2><p className="mt-2 text-sm text-mute">Start an agent run for this site. Your saved preview, approval, and change limits still apply.</p>
+      <button type="submit" className="btn btn-lime mt-4">Start site run</button>
     </form>
   </div>;
 }

@@ -1,5 +1,6 @@
 "use server";
 import { auth } from "@clerk/nextjs/server";
+import { wait } from "@trigger.dev/sdk";
 import { revalidatePath } from "next/cache";
 import { createServiceClient } from "@/lib/db/client";
 import { createRepositories } from "@/lib/db/repos";
@@ -31,6 +32,7 @@ export async function executeEmailAction(formData: FormData) {
     sites: repos.sites,
     changeLog: createChangeLog(db),
     auditLog: repos.auditLog,
+    completeWaitpoint: (tokenId: string, output: { status: "completed" }) => wait.completeToken(tokenId, output),
     loadSite: async (orgId: string, siteId: string) => {
       const context = await loadSiteContext(orgId, siteId, { client: db });
       return { context, connector: createSiteConnector(context) };

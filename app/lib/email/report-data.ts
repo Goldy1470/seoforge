@@ -2,8 +2,12 @@ import { createRepositories } from "../db/repos";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildWeeklyReportSnapshot } from "./weekly-report";
 
-export async function createAndSaveWeeklyReport(input: { db: SupabaseClient; orgId: string; siteId: string; siteName: string; gscConnected: boolean }) {
+export async function createAndSaveWeeklyReport(input: { db: SupabaseClient; orgId: string; siteId: string; siteName: string; gscConnected: boolean; runId?: string }) {
   const repos = createRepositories(input.db);
+  if (input.runId) {
+    const existing = (await repos.reports.list(input.orgId, { siteId: input.siteId, limit: 100 })).find((row) => row.kind === "weekly" && row.payload.runId === input.runId);
+    if (existing) return { snapshot: existing.payload, reportId: existing.id };
+  }
   const [changes, approvals, alerts, outcomes] = await Promise.all([
     repos.changes.list(input.orgId, { siteId: input.siteId, limit: 100 }),
     repos.approvals.list(input.orgId, { siteId: input.siteId, limit: 100 }),
@@ -21,6 +25,6 @@ export async function createAndSaveWeeklyReport(input: { db: SupabaseClient; org
     alerts: alerts.filter((row) => row.severity !== "resolved").map((row) => ({ message: row.message, severity: row.severity })),
     gscConnected: input.gscConnected,
   });
-  const saved = await repos.reports.insert(input.orgId, { site_id: input.siteId, kind: "weekly", payload: snapshot });
+  const saved = await repos.reports.insert(input.orgId, { site_id: input.siteId, kind: "weekly", payload: { ...snapshot, ...(input.runId ? { runId: input.runId } : {}) } });
   return { snapshot, reportId: saved.id };
 }

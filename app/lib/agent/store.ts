@@ -17,6 +17,11 @@ export function createMemoryAgentRunStore(): AgentRunStore {
     async create(orgId, siteId, limits, payload) {
       const scopedOrgId = requireOrgId({ orgId });
       if (payload && (payload.orgId !== scopedOrgId || payload.siteId !== siteId)) throw new Error("run payload scope does not match create scope");
+      const key = payload?.idempotencyKey;
+      if (key) {
+        const existing = [...runs.values()].find((row) => row.payload.orgId === scopedOrgId && row.payload.siteId === siteId && row.payload.idempotencyKey === key);
+        if (existing) return existing;
+      }
       const runId = `run_${++seq}`;
       const state: AgentRunState = {
         runId,
@@ -51,6 +56,12 @@ export function createSupabaseAgentRunStore(client: SupabaseClient): AgentRunSto
       const org = requireOrgId({ orgId });
       if (payload && (payload.orgId !== org || payload.siteId !== siteId)) throw new Error("run payload scope does not match create scope");
       const initial: AgentRunPayload = payload ?? { orgId: org, siteId, dryRun: true, killSwitch: false };
+      if (initial.idempotencyKey) {
+        const { data: existing, error: lookupError } = await client.from("agent_runs").select("id,org_id,site_id,step,payload,usage,limits")
+          .eq("org_id", org).eq("site_id", siteId).contains("payload", { idempotencyKey: initial.idempotencyKey }).maybeSingle();
+        if (lookupError) throw new Error(lookupError.message);
+        if (existing) return toAgentRunState(existing as RunStateRow);
+      }
       const { data, error } = await client.from("agent_runs").insert({
         org_id: org,
         site_id: siteId,
@@ -61,6 +72,12 @@ export function createSupabaseAgentRunStore(client: SupabaseClient): AgentRunSto
         limits,
         started_at: new Date().toISOString(),
       }).select("id,org_id,site_id,step,payload,usage,limits").single();
+      if (error?.code === "23505" && initial.idempotencyKey) {
+        const { data: existing, error: lookupError } = await client.from("agent_runs").select("id,org_id,site_id,step,payload,usage,limits")
+          .eq("org_id", org).eq("site_id", siteId).contains("payload", { idempotencyKey: initial.idempotencyKey }).single();
+        if (lookupError) throw new Error(lookupError.message);
+        return toAgentRunState(existing as RunStateRow);
+      }
       if (error) throw new Error(error.message);
       return toAgentRunState(data as RunStateRow);
     },

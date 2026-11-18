@@ -21,6 +21,7 @@ export type SiteChangeRow = TenantRow & {
 export type ApprovalRow = TenantRow & {
   change_id: string | null; status: ApprovalStatus; requested_by: string | null;
   decided_by: string | null; decided_at: string | null;
+  waitpoint_token_id?: string | null;
 };
 export type OpportunityRow = TenantRow & { title: string; score: number | null; payload: Record<string, unknown> };
 export type ReportRow = TenantRow & { kind: string; payload: Record<string, unknown> };

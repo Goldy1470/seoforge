@@ -19,6 +19,7 @@ export type AgentRunPayload = {
   siteId: string;
   dryRun: boolean;
   killSwitch: boolean;
+  idempotencyKey?: string;
 };
 
 export type AgentRunState = {

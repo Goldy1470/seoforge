@@ -13,12 +13,14 @@ import { createChangeLog } from "../../app/lib/db/repos/changes";
 import { DEFAULT_LIMITS } from "../../app/lib/agent/limits";
 import { createAndSaveWeeklyReport } from "../../app/lib/email/report-data";
 import { armAppliedOutcomes, createSupabaseOutcomeStore } from "../../app/lib/core/outcomes/service";
+import { waitForRunApprovals } from "./approval-wait";
 
 const payloadSchema = z.object({
   orgId: z.string(),
   siteId: z.string(),
   dryRun: z.boolean().default(true),
   killSwitch: z.boolean().default(false),
+  idempotencyKey: z.string().optional(),
 });
 
 /** Weekly SEO agent — connector and observation data are loaded per site. */
@@ -26,13 +28,19 @@ export const weeklySiteRun = schemaTask({
   id: "rankra-weekly-site-run",
   schema: payloadSchema,
   retry: { maxAttempts: 2 },
+  concurrency: { perKey: 2 },
   run: async (payload) => {
+    const db = createServiceClient();
+    if (!db) throw new Error("Supabase service access is not configured");
     const context = await loadSiteContext(payload.orgId, payload.siteId);
+    const { data: subscription, error: subscriptionError } = await db.from("subscriptions").select("id")
+      .eq("org_id", payload.orgId).in("status", ["active", "trialing"]).limit(1).maybeSingle();
+    if (subscriptionError) throw new Error(subscriptionError.message);
+    if (!subscription || context.site.status !== "active") return { runId: "skipped", report: "Site is inactive or has no active subscription.", aborted: "subscription_or_site_inactive" };
     const site = createSiteConnector(context);
     const gsc = context.gscConnection && process.env.COMPOSIO_API_KEY
       ? createComposioGsc({ apiKey: process.env.COMPOSIO_API_KEY })
       : undefined;
-    const db = createServiceClient();
     const repositories = db ? createRepositories(db) : null;
     const configuredSpendCap = context.plan.limits.data_spend_micro ?? DEFAULT_LIMITS.maxDataSpendMicro;
     const spendCap = Math.min(configuredSpendCap, DEFAULT_LIMITS.maxDataSpendMicro);
@@ -56,16 +64,28 @@ export const weeklySiteRun = schemaTask({
       dryRun: payload.dryRun || context.settings.dryRun,
       killSwitch: payload.killSwitch || context.settings.killSwitch,
     };
+    const sitePaused = async () => {
+      const { data: current, error } = await db.from("sites").select("status,settings").eq("org_id", payload.orgId).eq("id", payload.siteId).maybeSingle();
+      if (error) throw new Error(error.message);
+      const settings = current?.settings && typeof current.settings === "object" ? current.settings as Record<string, unknown> : {};
+      return !current || current.status !== "active" || settings.kill_switch === true;
+    };
     const result = await runWeeklyCycle(effectivePayload, {
-      store: createAgentRunStore(),
+      store: createAgentRunStore(db),
       planner: createAnthropicPlanner(),
       ...(repositories ? { opportunityRepository: repositories.opportunities } : {}),
       ...(repositories ? { llmUsageRepository: repositories.llmUsage } : {}),
       ...(repositories && db ? { actDeps: {
         changeLog: createChangeLog(db),
-        approvals: repositories.approvals,
+        approvals: {
+          insert: async (orgId: string, row: { site_id: string; change_id: string; status: "pending"; requested_by: string | null; decided_by: null; decided_at: null }) => {
+            const existing = (await repositories.approvals.list(orgId, { siteId: row.site_id, limit: 500 })).find((approval) => approval.change_id === row.change_id);
+            return existing ?? repositories.approvals.insert(orgId, row);
+          },
+        },
         alerts: repositories.alerts,
         auditLog: repositories.auditLog,
+        isKillSwitchActive: sitePaused,
       } } : {}),
       site,
       siteContext: context,
@@ -80,6 +100,10 @@ export const weeklySiteRun = schemaTask({
         maxChangesPerRun: Math.min(context.settings.weeklyChangeCap, context.plan.limits.changes_per_week ?? DEFAULT_LIMITS.maxChanges),
         autonomy: context.settings.autonomy,
       },
+      ...(repositories && db ? {
+        checkKillSwitch: sitePaused,
+        afterAct: async (runId) => { await waitForRunApprovals(db, payload.orgId, payload.siteId, runId); },
+      } : {}),
     });
     if (repositories && db) {
       await armAppliedOutcomes(createSupabaseOutcomeStore(db));
@@ -89,6 +113,7 @@ export const weeklySiteRun = schemaTask({
         siteId: payload.siteId,
         siteName: String(context.site.settings.site_name ?? context.site.settings.name ?? new URL(context.site.url).hostname),
         gscConnected: Boolean(gsc),
+        runId: result.runId,
       });
     }
     return result;
