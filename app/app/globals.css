@@ -32,6 +32,24 @@ body {
   overflow-wrap: break-word;
 }
 
+.app-frame {
+  min-height: 100dvh;
+}
+
+.app-main h1,
+.app-main h2 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+.app-main pre,
+.app-main textarea,
+.app-main input,
+.app-main select {
+  max-width: 100%;
+}
+
 /* ───────── Marketing surface ───────── */
 
 .mkt {
