@@ -13,6 +13,7 @@ import type { Observation } from "./observe";
 import type { AgentPlan } from "./plan-schema";
 import type { ActResult } from "./act";
 import type { VerifyResult } from "./verify";
+import { estimateLlmCostMicro } from "../tools/billing/llm-cost";
 
 export type BillingGate = () => BillingCheckResult;
 
@@ -22,7 +23,7 @@ export type WeeklyCycleDeps = ObserveDeps & {
   guardrails: Omit<SiteGuardrails, "changesApplied"> & { changesApplied?: number };
   billingGate?: BillingGate;
   opportunityRepository?: OpportunityRepository;
-  llmUsageRepository?: { insert(orgId: string, row: { site_id: string | null; model: string; input_tokens: number; output_tokens: number }): Promise<unknown> };
+  llmUsageRepository?: { insert(orgId: string, row: { site_id: string | null; model: string; input_tokens: number; output_tokens: number; cost_micro: number }): Promise<unknown> };
   actDeps?: Omit<ActDeps, "runId" | "siteName">;
   checkKillSwitch?: () => Promise<boolean>;
   afterAct?: (runId: string, result: ActResult) => Promise<void>;
@@ -102,7 +103,15 @@ export async function runWeeklyCycle(
     plannerMode = planned.mode;
     usage.llmTokens += planned.tokensUsed;
     if (deps.llmUsageRepository && (planned.inputTokens || planned.outputTokens)) {
-      await deps.llmUsageRepository.insert(payload.orgId, { site_id: payload.siteId, model: planned.mode === "model" ? RANKRA_MODEL_ID : planned.mode, input_tokens: planned.inputTokens ?? 0, output_tokens: planned.outputTokens ?? 0 });
+      const inputTokens = planned.inputTokens ?? 0;
+      const outputTokens = planned.outputTokens ?? 0;
+      await deps.llmUsageRepository.insert(payload.orgId, {
+        site_id: payload.siteId,
+        model: planned.mode === "model" ? RANKRA_MODEL_ID : planned.mode,
+        input_tokens: inputTokens,
+        output_tokens: outputTokens,
+        cost_micro: estimateLlmCostMicro(inputTokens, outputTokens),
+      });
     }
     const exceeded = limitExceeded(usage, { ...run.limits, maxLlmTokens: planTokenCap });
     if (exceeded) {
@@ -114,10 +123,12 @@ export async function runWeeklyCycle(
 
   if (run.step === "act") {
     if (await shouldStop()) return stop();
+    const writeGate = deps.billingGate?.();
     const guardCtx: SiteGuardrails = { orgId: payload.orgId, siteId: payload.siteId, dryRun: payload.dryRun, killSwitch: payload.killSwitch,
       protectedPaths: deps.guardrails.protectedPaths, maxChangesPerRun: deps.guardrails.maxChangesPerRun,
       changesApplied: deps.guardrails.changesApplied ?? 0, autonomy: deps.guardrails.autonomy,
-      billingAllowsWrites: deps.billingGate ? deps.billingGate().allowed : true };
+      billingAllowsWrites: writeGate ? (writeGate.allowWrites ?? writeGate.allowed) : true,
+      billingWritePauseReason: writeGate?.reason };
     act = await actOnPlan(deps.site, guardCtx, plannerMode === "rules_only" ? [] : plan.opportunities, usage, { ...deps.actDeps, runId: run.runId, siteName: plannerProfile?.name });
     usage.changes += act.applied + act.drafts;
     if (await shouldStop()) return stop();

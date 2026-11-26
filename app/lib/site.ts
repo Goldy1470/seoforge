@@ -21,26 +21,11 @@ export const NAV = [
 
 export const AUDIT_PATH = "/free-seo-audit";
 
-/** Monthly prices in USD. Limits come from DEFAULT_PLANS. */
-const PRICE_USD: Record<string, number | null> = {
-  starter: 59,
-  growth: 99,
-  pro: 199,
-  agency: 399,
-};
-
-const BLURB: Record<string, string> = {
-  starter: "One site, kept healthy every week.",
-  growth: "More sites, more changes, more new pages.",
-  pro: "For teams running a portfolio of sites.",
-  agency: "Client sites under your own brand.",
-};
-
 export const PLANS = DEFAULT_PLANS.map((p) => ({
   id: p.id,
   name: p.name,
-  price: PRICE_USD[p.id] ?? null,
-  blurb: BLURB[p.id] ?? "",
+  price: p.priceUsd,
+  blurb: p.blurb,
   limits: {
     sites: p.limits.sites ?? 0,
     pages_fetched: p.limits.pages_fetched ?? 0,

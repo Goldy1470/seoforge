@@ -5,6 +5,8 @@ export const DEFAULT_PLANS: PlanConfig[] = [
   {
     id: "starter",
     name: "Starter",
+    priceUsd: 59,
+    blurb: "One site, kept healthy every week.",
     limits: {
       sites: 1,
       pages_fetched: 200,
@@ -18,6 +20,8 @@ export const DEFAULT_PLANS: PlanConfig[] = [
   {
     id: "growth",
     name: "Growth",
+    priceUsd: 99,
+    blurb: "More sites, more changes, more new pages.",
     limits: {
       sites: 3,
       pages_fetched: 600,
@@ -31,6 +35,8 @@ export const DEFAULT_PLANS: PlanConfig[] = [
   {
     id: "pro",
     name: "Pro",
+    priceUsd: 199,
+    blurb: "For teams running a portfolio of sites.",
     limits: {
       sites: 10,
       pages_fetched: 2_000,
@@ -44,6 +50,8 @@ export const DEFAULT_PLANS: PlanConfig[] = [
   {
     id: "agency",
     name: "Agency",
+    priceUsd: 399,
+    blurb: "Client sites under your own brand.",
     limits: {
       sites: 50,
       pages_fetched: 8_000,

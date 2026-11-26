@@ -156,4 +156,26 @@ describe("weekly agent cycle e2e", () => {
     expect(res.aborted).toBe("kill_switch");
   });
 
+  it("keeps a past-due run report-only and explains paused writes", async () => {
+    const site = createFakeSiteConnector();
+    let writes = 0;
+    const setFields = site.setSeoFields;
+    site.setSeoFields = async (...args) => { writes += 1; return setFields(...args); };
+    const planner = {
+      async plan() {
+        return { plan: { opportunities: [{ id: "title-1", title: "Improve title", reason: "The title can be clearer.", tier: "AUTO" as const, action: "set_seo" as const, field: "title" as const, target: { pageId: "home", kind: "page" as const, url: "https://example.com/", field: "title" as const }, proposedValue: "A clearer example title" }] }, tokensUsed: 0, mode: "fake" as const };
+      },
+    };
+    const result = await runWeeklyCycle(
+      { orgId: "org_1", siteId: "site_1", dryRun: false, killSwitch: false },
+      {
+        store: createMemoryAgentRunStore(), planner, site, siteContext: testContext(), fetcher: offlineFetcher,
+        guardrails: { orgId: "org_1", siteId: "site_1", dryRun: false, killSwitch: false, protectedPaths: [], maxChangesPerRun: 10, autonomy: "auto_all_auto" },
+        billingGate: () => ({ allowed: true, allowWrites: false, mode: "report", reason: "Payment is past due. Reports continue, but site writes are paused." }),
+      },
+    );
+    expect(result.aborted).toBeUndefined();
+    expect(result.report).toContain("Payment is past due");
+    expect(writes).toBe(0);
+  });
 });

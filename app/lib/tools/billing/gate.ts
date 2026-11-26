@@ -6,6 +6,8 @@ export type OrgSubscription = {
   planId: string;
   status: string;
   externalId?: string | null;
+  customerId?: string | null;
+  cancelAtPeriodEnd?: boolean;
   currentPeriodEnd?: string | null;
 };
 

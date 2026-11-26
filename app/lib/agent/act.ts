@@ -15,6 +15,7 @@ export type ActResult = {
   skipped: number;
   reverted: number;
   changeIds: string[];
+  limitMessages: string[];
 };
 
 export type ChangeLogPort = {
@@ -99,7 +100,7 @@ export async function actOnPlan(
   usage: RunUsage,
   deps: ActDeps = { runId: "untracked" },
 ): Promise<ActResult> {
-  const result: ActResult = { applied: 0, drafts: 0, previews: 0, skipped: 0, reverted: 0, changeIds: [] };
+  const result: ActResult = { applied: 0, drafts: 0, previews: 0, skipped: 0, reverted: 0, changeIds: [], limitMessages: [] };
   const fetcher = deps.fetcher ?? safeFetch;
 
   for (const opportunity of opportunities) {
@@ -112,8 +113,21 @@ export async function actOnPlan(
     if (isProtectedPath(targetPath, guardrails.protectedPaths)) { result.skipped += 1; continue; }
 
     const decision = resolveTier(opportunity.tier, { ...guardrails, changesApplied: guardrails.changesApplied + usage.changes + result.applied + result.drafts + result.previews });
-    if (!decision.allowed || (!guardrails.dryRun && guardrails.billingAllowsWrites === false)) { result.skipped += 1; continue; }
+    if (!decision.allowed || guardrails.billingAllowsWrites === false) {
+      result.skipped += 1;
+      if (guardrails.billingAllowsWrites === false) {
+        const message = guardrails.billingWritePauseReason ?? "Site writes are paused by the current billing status; the remaining recommendations are in this report.";
+        if (!result.limitMessages.includes(message)) result.limitMessages.push(message);
+      }
+      continue;
+    }
     if (usage.changes + result.applied + result.drafts + result.previews >= guardrails.maxChangesPerRun) break;
+    if (opportunity.action === "create_draft" && !guardrails.dryRun && guardrails.maxDraftsPerMonth !== undefined
+      && (guardrails.draftsThisMonth ?? 0) + result.drafts >= guardrails.maxDraftsPerMonth) {
+      result.skipped += 1;
+      result.limitMessages.push("The monthly page-draft limit has been reached; the remaining page proposal was left for a later month.");
+      break;
+    }
 
     const fields = await site.getSeoFields(ref);
     let after: Json;

@@ -32,9 +32,19 @@ export async function POST(req: Request) {
   const previous = settings.onboarding && typeof settings.onboarding === "object" ? settings.onboarding as Record<string, unknown> : {};
   const auditUrl = body.data.auditUrl && new URL(body.data.auditUrl).host.toLowerCase() === new URL(url).host.toLowerCase() ? body.data.auditUrl : undefined;
   const onboarding = { step: "connect", autonomy: "auto_low", protectedPaths: [], dryRun: true, ...previous, ...(auditUrl ? { auditUrl } : {}) };
-  const { data, error } = await db.from("sites").upsert({ org_id: owner.orgId, url, platform: body.data.platform,
-    status: existing ? undefined : "pending", settings: { ...settings, onboarding } }, { onConflict: "org_id,url" })
-    .select("id,url,platform,status,settings").single();
-  if (error || !data) return NextResponse.json({ error: "Unable to save site" }, { status: 500 });
-  return NextResponse.json({ site: data });
+  const { data: saved, error } = await db.rpc("create_org_site_with_limit", {
+    p_org_id: owner.orgId,
+    p_url: url,
+    p_platform: body.data.platform,
+    p_settings: { ...settings, onboarding },
+  });
+  if (error) {
+    if (error.message.includes("site limit reached")) {
+      return NextResponse.json({ error: "Your current plan's site limit has been reached. Upgrade to add another site." }, { status: 409 });
+    }
+    return NextResponse.json({ error: "Unable to save site" }, { status: 500 });
+  }
+  const site = Array.isArray(saved) ? saved[0] : saved;
+  if (!site) return NextResponse.json({ error: "Unable to save site" }, { status: 500 });
+  return NextResponse.json({ site });
 }

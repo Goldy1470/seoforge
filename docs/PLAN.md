@@ -52,3 +52,5 @@ After the runtime completion prompts: **Phase 14** — Bot log ingest.
 - Pure TS modules + Vitest under `app/lib/core`.
 - Full 34 rubric deterministic signals: **Phase 1.1** (scoring shell + data in place; evaluators port next).
 - Async safe-fetch HTTP hops: stubbed in TS (URL/IP checks ported); full fetch in Phase 3 tool layer.
+- [x] Prompt 11 — Enforce billing plans, subscription states, usage limits, seats, and internal cost reporting.
+- [ ] Prompt 12 — Harden public endpoints, runtime logging, retention, and production configuration (do not deploy).

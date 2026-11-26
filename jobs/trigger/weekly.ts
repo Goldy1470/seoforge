@@ -14,6 +14,8 @@ import { DEFAULT_LIMITS } from "../../app/lib/agent/limits";
 import { createAndSaveWeeklyReport } from "../../app/lib/email/report-data";
 import { armAppliedOutcomes, createSupabaseOutcomeStore } from "../../app/lib/core/outcomes/service";
 import { waitForRunApprovals } from "./approval-wait";
+import { loadBillingUsage } from "../../app/lib/billing/usage";
+import { checkSubscriptionActive } from "../../app/lib/tools/billing/check";
 
 const payloadSchema = z.object({
   orgId: z.string(),
@@ -33,10 +35,13 @@ export const weeklySiteRun = schemaTask({
     const db = createServiceClient();
     if (!db) throw new Error("Supabase service access is not configured");
     const context = await loadSiteContext(payload.orgId, payload.siteId);
-    const { data: subscription, error: subscriptionError } = await db.from("subscriptions").select("id")
-      .eq("org_id", payload.orgId).in("status", ["active", "trialing"]).limit(1).maybeSingle();
+    const { data: subscription, error: subscriptionError } = await db.from("subscriptions").select("id,plan_id,status")
+      .eq("org_id", payload.orgId).in("status", ["active", "trialing", "past_due"]).limit(1).maybeSingle();
     if (subscriptionError) throw new Error(subscriptionError.message);
     if (!subscription || context.site.status !== "active") return { runId: "skipped", report: "Site is inactive or has no active subscription.", aborted: "subscription_or_site_inactive" };
+    const subscriptionGate = checkSubscriptionActive(subscription.status);
+    const usage = await loadBillingUsage(db, payload.orgId);
+    const writeGate = subscriptionGate.allowWrites === true;
     const site = createSiteConnector(context);
     const gsc = context.gscConnection && process.env.COMPOSIO_API_KEY
       ? createComposioGsc({ apiKey: process.env.COMPOSIO_API_KEY })
@@ -61,7 +66,7 @@ export const weeklySiteRun = schemaTask({
       : undefined;
     const effectivePayload = {
       ...payload,
-      dryRun: payload.dryRun || context.settings.dryRun,
+      dryRun: payload.dryRun || context.settings.dryRun || !writeGate,
       killSwitch: payload.killSwitch || context.settings.killSwitch,
     };
     const sitePaused = async () => {
@@ -97,9 +102,17 @@ export const weeklySiteRun = schemaTask({
         dryRun: effectivePayload.dryRun,
         killSwitch: effectivePayload.killSwitch,
         protectedPaths: context.settings.protectedPaths,
-        maxChangesPerRun: Math.min(context.settings.weeklyChangeCap, context.plan.limits.changes_per_week ?? DEFAULT_LIMITS.maxChanges),
+        maxChangesPerRun: Math.max(0, Math.min(context.settings.weeklyChangeCap, (context.plan.limits.changes_per_week ?? DEFAULT_LIMITS.maxChanges) - usage.changesThisWeek)),
+        maxDraftsPerMonth: context.plan.limits.new_drafts_per_month,
+        draftsThisMonth: usage.newDraftsThisMonth,
         autonomy: context.settings.autonomy,
       },
+      billingGate: () => ({
+        allowed: true,
+        allowWrites: writeGate,
+        mode: writeGate ? "agent" : "report",
+        ...(!writeGate ? { reason: subscriptionGate.reason ?? "Site writes are paused; reports continue." } : {}),
+      }),
       ...(repositories && db ? {
         checkKillSwitch: sitePaused,
         afterAct: async (runId) => { await waitForRunApprovals(db, payload.orgId, payload.siteId, runId); },

@@ -11,7 +11,7 @@ export type PlanLimits = {
   data_spend_micro?: number;
 };
 
-export type PlanConfig = { id: string; name: string; limits: PlanLimits };
+export type PlanConfig = { id: string; name: string; priceUsd: number; blurb: string; limits: PlanLimits };
 
 export type UsageSnapshot = {
   sites: number;
@@ -25,4 +25,4 @@ export type UsageSnapshot = {
   llmTokens: number;
 };
 
-export type BillingCheckResult = { allowed: boolean; reason?: string; mode?: "agent" | "report" };
+export type BillingCheckResult = { allowed: boolean; allowWrites?: boolean; reason?: string; mode?: "agent" | "report" };

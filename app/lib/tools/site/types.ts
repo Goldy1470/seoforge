@@ -41,10 +41,13 @@ export type GuardrailContext = {
   killSwitch: boolean;
   protectedPaths: string[];
   maxChangesPerRun: number;
+  maxDraftsPerMonth?: number;
+  draftsThisMonth?: number;
   changesApplied: number;
   autonomy: "approve_all" | "auto_low" | "auto_all_auto";
   /** false when org lacks paid agent entitlement */
   billingAllowsWrites?: boolean;
+  billingWritePauseReason?: string;
 };
 
 export type GuardrailDecision = { allowed: boolean; reason?: string; effectiveTier: RiskTier };

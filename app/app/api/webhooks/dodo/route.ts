@@ -22,42 +22,41 @@ export async function POST(req: Request) {
   );
   if (!verified.ok) return new Response("Unauthorized", { status: 401 });
 
-  const parsed = dodoEventSchema.safeParse(JSON.parse(raw));
+  let decoded: unknown;
+  try { decoded = JSON.parse(raw); } catch { return new Response("Bad payload", { status: 400 }); }
+  const parsed = dodoEventSchema.safeParse(decoded);
   if (!parsed.success) return new Response("Bad payload", { status: 400 });
 
   const event = parsed.data;
-  let store = memory;
+  const eventId = req.headers.get("webhook-id")?.trim() || event.id;
+  if (!eventId) return new Response("Missing event id", { status: 400 });
   const supa = createServiceClient();
   if (supa) {
-    store = {
-      async get(orgId) {
-        const { data } = await supa.from("subscriptions").select("*").eq("org_id", orgId).maybeSingle();
-        if (!data) return null;
-        return {
-          orgId: data.org_id as string,
-          planId: data.plan_id as string,
-          status: data.status as string,
-          externalId: data.external_id as string | null,
-          currentPeriodEnd: data.current_period_end as string | null,
-        };
-      },
-      async upsert(row) {
-        const { error } = await supa.from("subscriptions").upsert(
-          {
-            org_id: row.orgId,
-            plan_id: row.planId,
-            status: row.status,
-            external_id: row.externalId,
-            current_period_end: row.currentPeriodEnd,
-          },
-          { onConflict: "org_id" },
-        );
-        if (error) throw error;
-        return row;
-      },
-    };
+    const store = createMemorySubscriptionStore();
+    const result = await applyDodoWebhookEvent(store, event, eventId);
+    if (!result.applied && result.reason !== "duplicate_event") {
+      return Response.json({ error: result.reason }, { status: 400 });
+    }
+    if (result.reason === "duplicate_event") return new Response("ok");
+    if (!result.orgId) return new Response("Unable to map subscription event", { status: 400 });
+    const row = await store.get(result.orgId);
+    if (!row) return new Response("Unable to map subscription event", { status: 400 });
+    const { data, error } = await supa.rpc("apply_dodo_subscription_event", {
+      p_event_id: eventId,
+      p_event_type: event.type,
+      p_org_id: row.orgId,
+      p_plan_id: row.planId,
+      p_status: row.status,
+      p_external_id: row.externalId ?? null,
+      p_customer_id: row.customerId ?? null,
+      p_cancel_at_period_end: row.cancelAtPeriodEnd ?? null,
+      p_period_end: row.currentPeriodEnd ?? null,
+    });
+    if (error) return new Response("Could not apply subscription event", { status: 500 });
+    return Response.json({ ok: true, replay: data === false });
   }
 
-  await applyDodoWebhookEvent(store, event);
+  const result = await applyDodoWebhookEvent(memory, event, eventId);
+  if (!result.applied && result.reason !== "duplicate_event") return Response.json({ error: result.reason }, { status: 400 });
   return new Response("ok");
 }

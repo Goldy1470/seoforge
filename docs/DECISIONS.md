@@ -75,3 +75,5 @@ D-023: Every write requires a scoped pending change row before calling the site 
 D-024: Owner pages read tenant data through repositories scoped to the Clerk organization. Mutation actions independently verify an owner/admin role and re-read the target row in that organization; client-submitted objects never determine ownership. App navigation uses the marketing paper/ink/lime palette and adapts to narrow screens.
 
 D-025: Local WordPress E2E uses `@wordpress/env` with a local-only fixture signing key, Yoast SEO, and local Supabase. The test injects a deterministic planner, runs the actual weekly cycle with writes enabled, persists run/change rows, and verifies connector writes, draft-only proposals, replay idempotency, and undo without calling vendor APIs.
+
+D-026: Plan ids, prices, descriptions, and usage caps are defined in the TypeScript plan catalog used by marketing and billing; the migration seeds the matching database catalog. Dodo event ids are claimed transactionally with subscription upserts. Trial and past-due runs produce reports with all site writes paused. LLM cost entries use explicit configurable token rates and are estimates.

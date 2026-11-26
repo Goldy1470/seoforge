@@ -45,3 +45,23 @@ export async function createDodoCheckout(req: CheckoutRequest): Promise<Checkout
     checkoutUrl: json.checkout_url ?? null,
   };
 }
+
+export async function scheduleDodoCancellation(
+  subscriptionId: string,
+  options: { apiKey?: string; baseUrl?: string; fetch?: typeof fetch } = {},
+): Promise<void> {
+  const apiKey = options.apiKey ?? process.env.DODO_PAYMENTS_API_KEY;
+  if (!apiKey) throw new Error("Dodo Payments is not configured");
+  const base = (options.baseUrl ?? process.env.DODO_API_BASE_URL ?? "https://test.dodopayments.com").replace(/\/$/, "");
+  const fetcher = options.fetch ?? fetch;
+  const response = await fetcher(`${base}/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      cancel_at_next_billing_date: true,
+      cancel_reason: "cancelled_by_customer",
+      cancellation_comment: "Cancellation requested from Rankra billing settings.",
+    }),
+  });
+  if (!response.ok) throw new Error(`dodo cancellation failed: ${response.status}`);
+}

@@ -124,7 +124,7 @@ export async function loadSiteContext(orgId: string, siteId: string, deps: SiteC
   if (!site) throw new SiteContextError("Site was not found for this organization");
 
   const { data: subscriptions, error: subscriptionsError } = await client.from("subscriptions").select("plan_id,status,created_at")
-    .eq("org_id", org).in("status", ["active", "trialing"]).order("created_at", { ascending: false }).limit(1);
+    .eq("org_id", org).in("status", ["active", "trialing", "past_due"]).order("created_at", { ascending: false }).limit(1);
   if (subscriptionsError) throw new SiteContextError(`Could not load plan subscription: ${subscriptionsError.message}`);
   const planId = subscriptions?.[0]?.plan_id ?? "starter";
   const { data: planRow, error: planError } = await client.from("plans").select("id,limits").eq("id", planId).maybeSingle();
