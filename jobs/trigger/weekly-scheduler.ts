@@ -1,6 +1,6 @@
 import { schedules } from "@trigger.dev/sdk";
 import { createServiceClient } from "../../app/lib/db/client";
-import { triggerWeeklySites } from "../../app/lib/agent/scheduling";
+import { REPORTING_SUBSCRIPTION_STATUSES, triggerWeeklySites } from "../../app/lib/agent/scheduling";
 import { weeklySiteRun } from "./weekly";
 
 export const weeklyScheduler = schedules.task({
@@ -10,7 +10,7 @@ export const weeklyScheduler = schedules.task({
     const db = createServiceClient();
     if (!db) return { triggered: 0, skipped: 0, reason: "database_unavailable" };
     const [{ data: subscriptions, error: subscriptionError }, { data: sites, error: siteError }] = await Promise.all([
-      db.from("subscriptions").select("org_id,status").in("status", ["active", "trialing"]),
+      db.from("subscriptions").select("org_id,status").in("status", [...REPORTING_SUBSCRIPTION_STATUSES]),
       db.from("sites").select("id,org_id,status,settings").eq("status", "active"),
     ]);
     if (subscriptionError) throw new Error(subscriptionError.message);

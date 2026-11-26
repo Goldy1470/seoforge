@@ -32,7 +32,8 @@ export function createSupabaseCitationStore(client: SupabaseClient, orgId: strin
         created_at: row.createdAt,
       })));
       if (error) throw new Error(error.message);
-      const costs = rows.map((row) => ({
+      // Provider clients record their own real costs; only store explicit extra costs here.
+      const costs = rows.filter((row) => row.costMicro > 0).map((row) => ({
         org_id: org,
         site_id: row.siteId,
         provider: "ai_citation_check",
@@ -40,8 +41,10 @@ export function createSupabaseCitationStore(client: SupabaseClient, orgId: strin
         cost_micro: row.costMicro,
         meta: { query: row.query },
       }));
-      const { error: costError } = await client.from("provider_costs").insert(costs);
-      if (costError) throw new Error(costError.message);
+      if (costs.length) {
+        const { error: costError } = await client.from("provider_costs").insert(costs);
+        if (costError) throw new Error(costError.message);
+      }
     },
     async listForSite(siteId, limit = 100) {
       const { data, error } = await client.from("ai_citation_checks").select("query,result,created_at")

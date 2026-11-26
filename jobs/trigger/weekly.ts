@@ -12,8 +12,13 @@ import { createRepositories } from "../../app/lib/db/repos";
 import { createChangeLog } from "../../app/lib/db/repos/changes";
 import { DEFAULT_LIMITS } from "../../app/lib/agent/limits";
 import { createAndSaveWeeklyReport } from "../../app/lib/email/report-data";
+import { deliverWeeklyReport } from "../../app/lib/email/deliver-weekly";
+import { weeklyReportRecipients } from "../../app/lib/email/recipients";
+import { createEnvMailer } from "../../app/lib/email/send";
+import type { WeeklyReportSnapshot } from "../../app/lib/email/weekly-report";
 import { armAppliedOutcomes, createSupabaseOutcomeStore } from "../../app/lib/core/outcomes/service";
 import { waitForRunApprovals } from "./approval-wait";
+import { REPORTING_SUBSCRIPTION_STATUSES } from "../../app/lib/agent/scheduling";
 import { loadBillingUsage } from "../../app/lib/billing/usage";
 import { checkSubscriptionActive } from "../../app/lib/tools/billing/check";
 import { logApplicationError } from "../../app/lib/observability/logger";
@@ -38,7 +43,7 @@ export const weeklySiteRun = schemaTask({
     if (!db) throw new Error("Supabase service access is not configured");
     const context = await loadSiteContext(payload.orgId, payload.siteId);
     const { data: subscription, error: subscriptionError } = await db.from("subscriptions").select("id,plan_id,status")
-      .eq("org_id", payload.orgId).in("status", ["active", "trialing", "past_due"]).limit(1).maybeSingle();
+      .eq("org_id", payload.orgId).in("status", [...REPORTING_SUBSCRIPTION_STATUSES]).limit(1).maybeSingle();
     if (subscriptionError) throw new Error(subscriptionError.message);
     if (!subscription || context.site.status !== "active") return { runId: "skipped", report: "Site is inactive or has no active subscription.", aborted: "subscription_or_site_inactive" };
     const subscriptionGate = checkSubscriptionActive(subscription.status);
@@ -134,7 +139,7 @@ export const weeklySiteRun = schemaTask({
     }
     if (repositories && db) {
       await armAppliedOutcomes(createSupabaseOutcomeStore(db));
-      await createAndSaveWeeklyReport({
+      const saved = await createAndSaveWeeklyReport({
         db,
         orgId: payload.orgId,
         siteId: payload.siteId,
@@ -142,6 +147,20 @@ export const weeklySiteRun = schemaTask({
         gscConnected: Boolean(gsc),
         runId: result.runId,
       });
+      const delivery = await deliverWeeklyReport(
+        { orgId: payload.orgId, reportId: saved.reportId, snapshot: saved.snapshot as WeeklyReportSnapshot },
+        {
+          reports: repositories.reports,
+          mailer: createEnvMailer(),
+          recipients: (orgId) => weeklyReportRecipients(orgId),
+          appUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "https://rankra.ai",
+        },
+      );
+      if (delivery.status === "failed") {
+        logApplicationError(new Error(`Weekly report email failed: ${delivery.reason}`), {
+          requestId: payload.idempotencyKey ?? randomUUID(), orgId: payload.orgId, runId: result.runId, route: "trigger.weekly-site-run.email",
+        });
+      }
     }
     return result;
   },

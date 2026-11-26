@@ -2,6 +2,12 @@ export type SchedulableSite = { id: string; org_id: string; status: string; sett
 export type SubscriptionStatus = { org_id: string; status: string };
 export const WEEKLY_FANOUT_CONCURRENCY = 10;
 
+/**
+ * Subscription states that still get the weekly run. past_due keeps reports
+ * going with site writes paused (the worker's billing gate enforces that).
+ */
+export const REPORTING_SUBSCRIPTION_STATUSES = ["active", "trialing", "past_due"] as const;
+
 export function isoWeekKey(date: Date): string {
   const day = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
   day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7));
@@ -11,7 +17,8 @@ export function isoWeekKey(date: Date): string {
 }
 
 export function selectSchedulableSites<T extends SchedulableSite>(sites: T[], subscriptions: SubscriptionStatus[]): T[] {
-  const subscribed = new Set(subscriptions.filter((row) => row.status === "active" || row.status === "trialing").map((row) => row.org_id));
+  const reporting = new Set<string>(REPORTING_SUBSCRIPTION_STATUSES);
+  const subscribed = new Set(subscriptions.filter((row) => reporting.has(row.status)).map((row) => row.org_id));
   return sites.filter((site) => site.status === "active" && subscribed.has(site.org_id) && site.settings.kill_switch !== true);
 }
 

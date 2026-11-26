@@ -11,7 +11,7 @@ import { createChangeLog } from "@/lib/db/repos/changes";
 import { loadSiteContext } from "@/lib/agent/context";
 import { createSiteConnector } from "@/lib/tools/site/factory";
 import type { OwnerActionDeps, OwnerSession } from "@/lib/owner-actions";
-import { canRunNow } from "@/lib/agent/scheduling";
+import { canRunNow, REPORTING_SUBSCRIPTION_STATUSES } from "@/lib/agent/scheduling";
 
 async function getOwnerContext(): Promise<{ session: OwnerSession; deps: OwnerActionDeps }> {
   const clerk = await auth();
@@ -97,9 +97,10 @@ export async function runSiteNowAction(formData: FormData) {
   if (!site || site.status !== "active") throw new Error("This site is not active.");
   if (site.settings.kill_switch === true) throw new Error("Resume this site in settings before starting a run.");
   const { data: subscription, error: subscriptionError } = await db.from("subscriptions").select("id")
-    .eq("org_id", session.orgId!).in("status", ["active", "trialing"]).limit(1).maybeSingle();
+    .eq("org_id", session.orgId!).in("status", [...REPORTING_SUBSCRIPTION_STATUSES]).limit(1).maybeSingle();
   if (subscriptionError) throw new Error(subscriptionError.message);
   if (!subscription) throw new Error("An active subscription is required to run the agent.");
+  // past_due still runs: the worker's billing gate keeps it report-only.
   const latest = (await repos.runs.list(session.orgId!, { siteId, limit: 100 })).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   if (!canRunNow(latest?.created_at ?? null)) throw new Error("A run started recently. Try again in 15 minutes.");
   const idempotencyKey = `manual:${siteId}:${Math.floor(Date.now() / (15 * 60_000))}`;

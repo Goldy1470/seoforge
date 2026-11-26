@@ -11,6 +11,14 @@ describe("weekly scheduling", () => {
   it("skips inactive, kill-switched, and unsubscribed sites", () => {
     expect(selectSchedulableSites(sites, [{ org_id: "paid", status: "active" }]).map((s) => s.id)).toEqual(["a"]);
   });
+  it("keeps past-due orgs in the weekly run (report-only) and drops cancelled ones", () => {
+    const pair = [
+      { id: "p", org_id: "late", status: "active", settings: {} },
+      { id: "x", org_id: "gone", status: "active", settings: {} },
+    ];
+    const subs = [{ org_id: "late", status: "past_due" }, { org_id: "gone", status: "cancelled" }];
+    expect(selectSchedulableSites(pair, subs).map((s) => s.id)).toEqual(["p"]);
+  });
   it("uses a stable site-week idempotency key", async () => {
     const trigger = vi.fn().mockResolvedValue(undefined);
     const result = await triggerWeeklySites({ sites, subscriptions: [{ org_id: "paid", status: "active" }], date: new Date("2026-01-01T12:00:00Z"), trigger });

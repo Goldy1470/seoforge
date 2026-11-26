@@ -147,7 +147,7 @@ function domainKey(value: string): string {
   return value.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
 }
 
-function gscPropertyForSite(sites: { siteUrl: string }[], siteUrl: string): string | null {
+export function gscPropertyForSite(sites: { siteUrl: string }[], siteUrl: string): string | null {
   const wanted = domainKey(new URL(siteUrl).host);
   return sites.find((site) => {
     const candidate = site.siteUrl.startsWith("sc-domain:")

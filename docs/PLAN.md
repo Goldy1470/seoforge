@@ -55,3 +55,8 @@ After the runtime completion prompts: **Phase 14** — Bot log ingest.
 - [x] Prompt 11 — Enforce billing plans, subscription states, usage limits, seats, and internal cost reporting.
 - [ ] Prompt 12 — Harden public endpoints, runtime logging, retention, and production configuration (do not deploy).
 - [x] Prompt 12 — Harden public fetches, proxy auth, structured logging, data retention, startup configuration, and 500-site scheduling.
+
+## Post-prompt fixes (2026-11-27)
+- [x] Weekly report is emailed to org admins after each run (once per report; failures recorded, never fail the run).
+- [x] Past-due subscriptions keep weekly and "Run now" reports, with site writes paused.
+- [x] AI citation tracking uses only real sources (treg.to AI Overviews, Search Console queries, owner-tracked questions); no fake data on the production path. API-answer checks stay off until a real checker exists.

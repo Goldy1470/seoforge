@@ -1,76 +1,77 @@
 import type { DataProvider } from "@/lib/tools/data/types";
 import { parseCitationRefs, urlsFromAnswerText } from "./parse";
 import type { CitationCheckRecord, CitationParseResult } from "./types";
-import { createFakeApiAnswerChecker, type ApiAnswerResult } from "./fake-api-answer";
+import type { ApiAnswerResult } from "./fake-api-answer";
+
+export type ApiAnswerChecker = { check(query: string): Promise<ApiAnswerResult> };
 
 export type RunCitationDeps = {
-  data: DataProvider;
+  /** AI Overview source. Omitted -> that platform is not checked. */
+  data?: DataProvider;
+  /** API answer source. Omitted -> that platform is not checked (never faked). */
+  apiAnswer?: ApiAnswerChecker;
   ownHost: string;
   competitors?: string[];
-  apiAnswer?: { check(query: string): Promise<ApiAnswerResult> };
 };
 
+export type CitationCheckResult = {
+  aio: CitationParseResult | null;
+  api: CitationParseResult | null;
+};
+
+/**
+ * Checks one question against whichever sources are configured. Costs are
+ * recorded by the provider clients themselves, not estimated here.
+ */
 export async function runCitationCheckForQuery(
   orgId: string,
   siteId: string,
   query: string,
   deps: RunCitationDeps,
-): Promise<{ aio: CitationParseResult; api: CitationParseResult; costMicro: number }> {
-  const aio = await deps.data.aiOverviewCitations(query, { orgId, siteId });
-  const aioParsed = parseCitationRefs({
-    query,
-    platform: "google_aio",
-    references: aio.references,
-    ownHost: deps.ownHost,
-    competitors: deps.competitors,
-  });
+): Promise<CitationCheckResult> {
+  let aio: CitationParseResult | null = null;
+  if (deps.data) {
+    const res = await deps.data.aiOverviewCitations(query, { orgId, siteId });
+    aio = parseCitationRefs({
+      query,
+      platform: "google_aio",
+      references: res.references,
+      ownHost: deps.ownHost,
+      competitors: deps.competitors,
+    });
+  }
 
-  const apiChecker = deps.apiAnswer ?? createFakeApiAnswerChecker(deps.ownHost);
-  const apiRes = await apiChecker.check(query);
-  const apiRefs = apiRes.references.length ? apiRes.references : urlsFromAnswerText(apiRes.answerText);
-  const apiParsed = parseCitationRefs({
-    query,
-    platform: "api_answer",
-    references: apiRefs,
-    ownHost: deps.ownHost,
-    competitors: deps.competitors,
-  });
+  let api: CitationParseResult | null = null;
+  if (deps.apiAnswer) {
+    const res = await deps.apiAnswer.check(query);
+    api = parseCitationRefs({
+      query,
+      platform: "api_answer",
+      references: res.references.length ? res.references : urlsFromAnswerText(res.answerText),
+      ownHost: deps.ownHost,
+      competitors: deps.competitors,
+    });
+  }
 
-  const costMicro = 1500;
-  return { aio: aioParsed, api: apiParsed, costMicro };
+  return { aio, api };
 }
 
 export function toCheckRecords(
   orgId: string,
   siteId: string,
   query: string,
-  aio: CitationParseResult,
-  api: CitationParseResult,
-  costMicro: number,
+  result: CitationCheckResult,
+  now: Date = new Date(),
 ): CitationCheckRecord[] {
-  const ts = new Date().toISOString();
-  return [
-    {
-      id: `chk_aio_${hash(query)}`,
-      orgId,
-      siteId,
-      query,
-      platform: "google_aio",
-      result: aio,
-      costMicro: Math.floor(costMicro / 2),
-      createdAt: ts,
-    },
-    {
-      id: `chk_api_${hash(query)}`,
-      orgId,
-      siteId,
-      query,
-      platform: "api_answer",
-      result: api,
-      costMicro: Math.ceil(costMicro / 2),
-      createdAt: ts,
-    },
-  ];
+  const ts = now.toISOString();
+  const out: CitationCheckRecord[] = [];
+  if (result.aio) {
+    out.push({ id: `chk_aio_${hash(query)}`, orgId, siteId, query, platform: "google_aio", result: result.aio, costMicro: 0, createdAt: ts });
+  }
+  if (result.api) {
+    out.push({ id: `chk_api_${hash(query)}`, orgId, siteId, query, platform: "api_answer", result: result.api, costMicro: 0, createdAt: ts });
+  }
+  return out;
 }
 
 function hash(s: string) {
