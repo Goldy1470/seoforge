@@ -1,5 +1,5 @@
 import { createHmac, createHash, randomBytes } from "node:crypto";
-import type { SeoFields, SiteConnector, WriteResult } from "./types";
+import type { SeoFields, SiteConnector } from "./types";
 
 export type WixConnectorConfig = {
   appBaseUrl: string;
@@ -58,7 +58,7 @@ export function createWixConnector(cfg: WixConnectorConfig): SiteConnector {
       const r = (await invoke(cfg, "get_seo", withType({ id: ref.id }))) as { fields?: SeoFields };
       return r.fields ?? {};
     },
-    setSeoFields: async (ref, fields, _tier) => {
+    setSeoFields: async (ref, fields) => {
       const r = (await invoke(cfg, "set_seo", withType({ id: ref.id, fields }))) as { changeId?: string };
       return { changeId: r.changeId ?? `wx_${ref.id}`, status: "applied" };
     },

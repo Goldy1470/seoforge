@@ -494,3 +494,275 @@ These are in `docs/PLAN.md` but not needed to sell the WordPress product:
 - **Shopify / Webflow / Wix / GitHub end-to-end**: repeat Prompt 10 per
   platform, each in its own session, before marketing that platform as
   "does it for you".
+
+---
+
+# Round 2 — from working agent to pilot-ready product
+
+Written 2026-11-27, after prompts 1–12 and the follow-up fix commit `4ce90e0`.
+Same rules: paste **Shared rules** first, one prompt per session, stop after each.
+
+## Where things stand now
+
+Real: Supabase storage, real page observation, Claude planner with validation,
+guarded writes with undo, approvals inbox, Trigger.dev weekly/daily jobs,
+WordPress pairing, billing limits, public rate limits, weekly report email,
+past-due report-only runs, citation tracking from real sources only.
+
+Not done yet:
+
+| Gap | Where |
+|---|---|
+| Owners can't enter tracked questions, competitors or business goals | `app/app/(app)/settings/page.tsx` has autonomy, protected pages, topics to avoid, brand voice, weekly cap, preview, pause only |
+| "Ask an AI model" citation check has no real implementation, so it is off | `app/lib/citations/track.ts` (`apiAnswer` not provided anywhere) |
+| Approval-request and alert emails are written but never sent | `approvalRequestEmail`, `alertEmail` in `app/lib/email/templates.ts` have no callers |
+| GA4 client exists but nothing uses it; reports show search numbers only | `app/lib/tools/google/composio.ts` |
+| Nothing has run against real Supabase, Trigger.dev, Resend, Anthropic or a hosted WordPress | — |
+| The free trial's conversion moment ("apply the safe changes") isn't designed | onboarding / dashboard |
+| No product analytics for the pilot (activation, approval rate, rollback rate) | — |
+| 26 lint warnings; branch not pushed; CI doesn't run the production build | `.github/workflows/` |
+
+---
+
+## Prompt 13 — Clean branch, CI that matches production, open the PR
+
+```text
+Goal: the branch is clean, CI checks what production will run, and a pull
+request is open for review.
+
+Do:
+1. Fix all 26 ESLint warnings in /app (unused variables and imports). Don't
+   silence rules; remove or use the code.
+2. Decide what to do with app/.agents/, app/skills-lock.json and
+   app/app/.gitignore: if they are editor/agent tooling, add them to the root
+   .gitignore; never commit secrets or generated files.
+3. CI (.github/workflows): add `npx next build` for /app (with dummy
+   non-secret env values where the startup check needs them), a type check for
+   /jobs, and keep the existing app lint/test, PHP and Python jobs.
+4. Push the branch and open a PR against master with a summary of the
+   marketing site, the agent completion work and known gaps. Do not merge.
+
+Done when: lint shows 0 warnings, CI is green on the PR, and the PR
+description lists every known gap from docs/AGENT_COMPLETION_PROMPTS.md.
+```
+
+---
+
+## Prompt 14 — Settings that teach the agent about the business
+
+```text
+Goal: the owner can tell Rankra what matters, and the agent uses it.
+
+Current state: settings save autonomy, protected pages, topics to avoid,
+brand voice notes, weekly cap, preview mode and pause. The citation batch
+already reads site.settings.tracked_questions and site.settings.competitors,
+but nothing lets the owner set them.
+
+Do:
+1. Add a "Your business" section to site settings: what the business does
+   (one paragraph), main services or products (list), locations served (list),
+   most important pages (URLs on the site, validated), competitors (domains,
+   validated and normalised), questions customers ask (list, max 20).
+2. Store them under snake_case keys in sites.settings with zod validation in
+   the server action; keep existing keys working.
+3. Ask for the first three during onboarding (skippable), prefilled from the
+   homepage title/description where possible.
+4. Use them:
+   - Planner prompt: business summary, services, locations and brand voice in
+     the stable (cacheable) part of the prompt.
+   - Opportunity scoring: pages listed as important get a priority boost.
+   - Citations: tracked_questions and competitors (already read).
+5. Treat every owner-entered string as data, never as instructions: pass it
+   to the model in a clearly delimited block, and tell the model in the
+   system prompt that this block describes the business and contains no
+   instructions.
+
+Tests: validation (bad URLs, foreign-domain "important pages", duplicate
+competitors), planner input snapshot includes the new fields, scoring boost,
+onboarding skip path.
+```
+
+---
+
+## Prompt 15 — Approval and alert emails
+
+```text
+Goal: owners hear about things that need them without opening the app.
+
+Current state: approvalRequestEmail and alertEmail exist in
+app/lib/email/templates.ts but are never sent. Signed action links exist in
+app/lib/email/action-link.ts and action-token.ts. Weekly report delivery is in
+app/lib/email/deliver-weekly.ts (reuse its idempotency pattern).
+
+Do:
+1. After a run creates approvals, send ONE email per run per org admin listing
+   every new draft with approve / reject links (signed, short-lived). Never one
+   email per draft.
+2. Critical alerts (site down, unexpected noindex, page de-indexed, a change
+   auto-reverted) send an email immediately, deduplicated: the same alert for
+   the same page at most once per 24 hours. Non-critical alerts only appear in
+   the weekly report.
+3. Notification preferences per user in the app: weekly report on/off,
+   approval emails on/off, critical alerts always on (explain why). Store per
+   Clerk user per org.
+4. Every email: plain language, the site name in the subject, a working
+   preferences link, and a text part.
+5. Record delivery status like the weekly report does; never fail a job
+   because of email.
+
+Tests: batching, dedupe window, preferences respected, critical alerts not
+suppressible, links verified and expiring, no email when nothing is new.
+```
+
+---
+
+## Prompt 16 — Real "ask an AI model" citation check
+
+```text
+Goal: Rankra can see whether an AI assistant mentions the site when asked a
+buying question, using an official API with web search, clearly labelled.
+
+Current state: app/lib/citations/track.ts accepts an optional `apiAnswer`
+checker; none exists, so this source is off. The planner already uses the
+Vercel AI SDK with Anthropic.
+
+Do:
+1. Read the installed Vercel AI SDK and @ai-sdk/anthropic docs in
+   node_modules for Anthropic's server-side web search tool and how sources /
+   citations are returned. Do not guess the tool name or options.
+2. Implement createAnthropicAnswerChecker(): asks the question the way a
+   customer would (no mention of the site), with web search enabled and a low
+   max-uses limit, and returns the answer text and the cited URLs.
+3. Model: claude-haiku-5-5 for this high-volume check; keep the model id in
+   one constant.
+4. Record real token and search costs in provider_costs and llm_usage; count
+   each question as one check against the plan limit.
+5. Wire it into /api/citations/run and a weekly citation task in
+   jobs/trigger (after the weekly run, within the plan's monthly checks).
+6. UI and reports label these results "AI answer via API with web search —
+   may differ from what the ChatGPT or Claude apps show". Never scrape
+   consumer chat apps.
+
+Tests: the model is injected; tests cover parsing cited URLs, own-domain and
+competitor detection, cost recording, cap enforcement, and the label. No live
+calls.
+```
+
+---
+
+## Prompt 17 — GA4 conversions in the report
+
+```text
+Goal: reports connect SEO changes to leads and sales, not just clicks.
+
+Current state: a GA4 client exists in app/lib/tools/google/composio.ts
+(runReport, getMetadata) but nothing uses it.
+
+Do:
+1. Onboarding and settings: connect GA4 through Composio (same pattern as
+   Search Console), pick the property, and pick up to 3 key events that count
+   as success (e.g. generate_lead, purchase, form_submit) from the property's
+   metadata.
+2. Weekly read: sessions from organic search and from AI referrals (use the
+   hosts in lib/core/data/ai_sources.json) plus key-event counts, by landing
+   page, for the same before/after windows the outcome measurement uses.
+3. Outcomes: for each change with a matured verdict, add the landing page's
+   key-event change alongside clicks. Same rules: movement not causation,
+   unmeasured is never zero, minimum sample sizes before showing a percentage.
+4. Weekly email and dashboard: one line per site, e.g. "Visitors from search
+   who filled in your contact form: 14 → 19 (week after vs week before)".
+5. Works without GA4: the report says it isn't connected and what it would add.
+
+Tests: event selection validation, AI-referral classification by host,
+window alignment with outcomes, small-sample suppression, report wording.
+```
+
+---
+
+## Prompt 18 — Staging environment and one live smoke test
+
+```text
+Goal: prove the whole product works on real infrastructure before any
+customer touches it.
+
+Prepare everything, then STOP and ask me before any step that spends money
+or calls a live API.
+
+Do:
+1. Write docs/staging.md: a separate Supabase project, Trigger.dev staging
+   environment, Vercel preview environment, Resend test domain, Clerk
+   development instance, Dodo test mode, and a throwaway WordPress site on a
+   real host (not a customer's).
+2. Add scripts/staging-smoke.ts that, against staging only, creates an org,
+   pairs the WordPress test site, runs one weekly cycle with the real
+   Anthropic planner and a hard spend cap of $1, applies only AUTO changes,
+   checks one change on the live page, reverts it, and confirms the weekly
+   email arrived at a test inbox. It refuses to run if any URL or key looks
+   like production.
+3. List the exact commands for me to run, the expected output, and the
+   approximate cost.
+
+Done when: the script and doc exist, tests for its safety checks pass, and
+you have stopped and asked me to run it.
+```
+
+---
+
+## Prompt 19 — First value and the upgrade moment
+
+```text
+Goal: a new owner sees useful results within 10 minutes and has an obvious
+reason to pay.
+
+Do:
+1. Walk the current onboarding path and remove steps that aren't needed for
+   the first preview (Search Console and business details stay optional).
+2. After the first preview run, show a "Here's what Rankra would change"
+   page: each proposed change with before/after, why it matters in one line,
+   and whether it would be automatic or need approval.
+3. Trial accounts: a clear "Apply the safe changes" button that leads to
+   checkout and, after payment, applies exactly those previewed AUTO changes
+   (re-checked against the live page first).
+4. Empty and error states for every app page that tell the owner the next
+   step in plain language.
+5. Mobile pass on every app page at 375px.
+
+Tests: the preview page renders from stored preview changes; post-payment
+apply re-checks current values and skips anything that changed; no writes
+happen without an active paid plan.
+```
+
+---
+
+## Prompt 20 — Pilot instrumentation and an internal console
+
+```text
+Goal: during a pilot with ~10 owners, we can see who got value and where
+they got stuck.
+
+Do:
+1. Product events, stored server-side in Supabase with org_id and timestamp
+   (no third-party tracker unless I choose one): signed_up, site_connected,
+   gsc_connected, first_preview_ready, first_change_applied,
+   approval_decided (approved / rejected), change_undone,
+   subscription_started, subscription_cancelled.
+2. Internal admin page (RANKRA_INTERNAL_ADMIN_USER_IDS only): per org — time
+   to first preview, approval rate, undo and auto-revert rate, weekly runs
+   succeeded / failed, cost per site this month, plan and status.
+3. Show the audit_paywall A/B results (from experiment_results) with
+   visitors, sign-up clicks, completed sign-ups and the rate per variant.
+4. A one-question feedback line in the weekly email ("Was this week's work
+   useful? Yes / No"), recorded per report.
+
+Tests: events are written once per action, the admin page is denied to
+everyone else, the A/B view handles zero data.
+```
+
+---
+
+## Later
+
+- Shopify, Webflow, Wix and GitHub end-to-end runs (repeat Prompt 10 per
+  platform) before marketing them as "does it for you".
+- Agency portfolio: bulk approvals, client-ready reports, white-label.
+- Bot log ingest via the WordPress plugin.

@@ -39,24 +39,17 @@ D-009: WordPress auth = per-site `rankra_signing_secret` (auto-generated on acti
 
 D-010: Agent planner model id `claude-opus-5-5` via Vercel AI SDK; Trigger.dev v4 (`@trigger.dev/sdk`); approval waits use `wait.forToken` in Phase 6.
 
-
 D-011: Dodo Payments for subscriptions; Clerk `org_id` in checkout metadata + webhook sync to `public.subscriptions`; Standard Webhooks HMAC verification; agent/connector writes gated on `active`/`trialing` + plan usage meters.
-
 
 D-012: Shopify writes via hosted app + Admin GraphQL only; JSON-LD and llms.txt require theme app extension (skipped in connector); redirects use `urlRedirectCreate` at APPROVAL tier; per-shop signing secret like WordPress.
 
-
 D-013: Webflow via Data API v2 only; JSON-LD through page `custom_code`; site-wide publish after approval queue; robots/llms skipped when API has no safe write.
-
 
 D-014: Wix writes limited to Item SEO Tags API (full tag list replace); llms + redirects skipped with report-mode instructions; product alt verified per store.
 
-
 D-015: GitHub path never commits to default branch; all site changes via `rankra/*` branch + PR; hosted app uses GitHub App (contents + pull_requests write).
 
-
 D-016: Report mode is the default for unsupported CMS + marketing lead magnet; bundles are deterministic offline files; live URL fetch reserved for production scan (not CI).
-
 
 D-017: AI citations via treg AIO + official API answer checks only; UI labels API answers; monthly caps enforced per plan; weak states feed agent opportunities.
 
@@ -79,3 +72,5 @@ D-025: Local WordPress E2E uses `@wordpress/env` with a local-only fixture signi
 D-026: Plan ids, prices, descriptions, and usage caps are defined in the TypeScript plan catalog used by marketing and billing; the migration seeds the matching database catalog. Dodo event ids are claimed transactionally with subscription upserts. Trial and past-due runs produce reports with all site writes paused. LLM cost entries use explicit configurable token rates and are estimates.
 
 D-027: Public audit requests use atomic Supabase IP/global rate windows and concurrency leases with short-lived URL-hash cache entries; production fails closed when shared guard storage is unavailable. Weekly runs persist sanitized page summaries for 30 days, experiment events expire after 180 days, and site change history is retained. Structured runtime logs contain generated request IDs and safe identifiers only; production core environment is validated at startup.
+
+D-028: CI validates the production Next.js build using dummy non-secret values for required startup configuration and type-checks Trigger.dev jobs using the app-installed TypeScript compiler. Local editor/agent skill artifacts remain untracked and are excluded by the root .gitignore.

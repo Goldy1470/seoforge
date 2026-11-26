@@ -47,7 +47,6 @@ After the runtime completion prompts: **Phase 14** — Bot log ingest.
 - [x] Prompt 9 — Complete self-serve WordPress onboarding and pairing.
 - [x] Prompt 10 — Add local WordPress/Yoast end-to-end coverage (local E2E passed twice consecutively, including write, draft-only, replay, and undo checks).
 
-
 ### Phase 1 notes
 - Pure TS modules + Vitest under `app/lib/core`.
 - Full 34 rubric deterministic signals: **Phase 1.1** (scoring shell + data in place; evaluators port next).
@@ -60,3 +59,7 @@ After the runtime completion prompts: **Phase 14** — Bot log ingest.
 - [x] Weekly report is emailed to org admins after each run (once per report; failures recorded, never fail the run).
 - [x] Past-due subscriptions keep weekly and "Run now" reports, with site writes paused.
 - [x] AI citation tracking uses only real sources (treg.to AI Overviews, Search Console queries, owner-tracked questions); no fake data on the production path. API-answer checks stay off until a real checker exists.
+
+
+## Round 2 — pilot readiness
+- [ ] Prompt 13 — local lint, tests, production build and jobs type-check pass; push and PR are pending explicit approval for external GitHub access.

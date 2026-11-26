@@ -34,6 +34,33 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      - name: Build production app
+        run: npx next build
+        env:
+          NODE_ENV: production
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ZXhhbXBsZS5jb20k
+          CLERK_SECRET_KEY: sk_test_dummy
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy-anon-key
+          SUPABASE_SERVICE_ROLE_KEY: dummy-service-role-key
+          NEXT_PUBLIC_SITE_URL: https://rankra.example
+          EMAIL_ACTION_TOKEN_SECRET: dummy-email-action-token-secret
+          TRIGGER_SECRET_KEY: tr_dev_dummy
+          TRIGGER_PROJECT_REF: proj_dummy
+          PUBLIC_RATE_LIMIT_SALT: dummy-public-rate-limit-salt
+
+  jobs-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - run: npx --prefix app tsc --noEmit -p jobs/tsconfig.json
 
   wordpress-phpunit:
     runs-on: ubuntu-latest
@@ -104,4 +131,3 @@ jobs:
           cache-dependency-path: connectors/github/rankra-app/package-lock.json
       - run: npm ci
       - run: npm test
-

@@ -54,7 +54,10 @@ export function createSupabaseCitationStore(client: SupabaseClient, orgId: strin
         const result = row.result && typeof row.result === "object" ? row.result as Record<string, unknown> : {};
         const platform = result.platform;
         if (platform !== "google_aio" && platform !== "api_answer") return [];
-        const { platform: _platform, cost_micro: costMicro, ...parsed } = result;
+        const parsed = { ...result };
+        delete parsed.platform;
+        const costMicro = parsed.cost_micro;
+        delete parsed.cost_micro;
         return [{
           id: `${platform}:${row.created_at}:${row.query}`,
           orgId: org,

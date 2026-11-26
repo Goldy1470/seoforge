@@ -1,4 +1,4 @@
-import type { DataCallContext, DataProvider } from "./types";
+import type { DataProvider } from "./types";
 
 /** BYOK DataForSEO — same interface; not used when treg token is set. */
 export type DataForSeoDeps = {
@@ -13,7 +13,7 @@ export function createDataForSeoProvider(deps: DataForSeoDeps): DataProvider {
   const auth = Buffer.from(`${deps.login}:${deps.password}`).toString("base64");
   const fetchFn = deps.fetch ?? fetch;
 
-  async function post<T>(path: string, body: unknown, _ctx: DataCallContext): Promise<T> {
+  async function post<T>(path: string, body: unknown): Promise<T> {
     const res = await fetchFn(`${base}${path}`, {
       method: "POST",
       headers: { Authorization: `Basic ${auth}`, "content-type": "application/json" },
@@ -24,8 +24,8 @@ export function createDataForSeoProvider(deps: DataForSeoDeps): DataProvider {
   }
 
   return {
-    keywordVolume: async (keywords, ctx) => {
-      const data = await post("/keywords_data/google_ads/search_volume/live", [{ keywords }], ctx);
+    keywordVolume: async (keywords) => {
+      const data = await post("/keywords_data/google_ads/search_volume/live", [{ keywords }]);
       void data;
       return keywords.map((k) => ({ keyword: k, volume: null, cpc: null }));
     },

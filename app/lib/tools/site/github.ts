@@ -1,5 +1,5 @@
 import { createHmac, createHash, randomBytes } from "node:crypto";
-import type { SeoFields, SiteConnector, WriteResult } from "./types";
+import type { SiteConnector } from "./types";
 
 export type GitHubConnectorConfig = {
   appBaseUrl: string;
@@ -51,7 +51,7 @@ export function createGitHubConnector(cfg: GitHubConnectorConfig): SiteConnector
     },
     getContent: async () => ({}),
     getSeoFields: async () => ({}),
-    setSeoFields: async (ref, fields, _tier) => {
+    setSeoFields: async (ref, fields) => {
       const r = (await invoke(cfg, "set_seo", { id: ref.id, fields })) as {
         changeId?: string;
         branch?: string;

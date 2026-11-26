@@ -3,7 +3,7 @@ export class FetchError extends Error { code: string; constructor(code: string, 
 function inBlocked(ip: string): boolean {
   try {
     if (isIPv4(ip)) {
-      const [a,b,c,d] = ip.split(".").map(Number);
+      const [a,b] = ip.split(".").map(Number);
       if (a === 10 || a === 127 || a === 0) return true;
       if (a === 169 && b === 254) return true;
       if (a === 172 && b >= 16 && b <= 31) return true;

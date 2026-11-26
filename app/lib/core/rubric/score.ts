@@ -1,4 +1,4 @@
-import type { RubricCategory } from "./meta";
+
 import { CATEGORIES, SIGNALS_BY_KEY } from "./meta";
 
 export type SignalStatus = "pass" | "warn" | "fail" | "na";

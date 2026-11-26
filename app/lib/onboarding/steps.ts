@@ -13,7 +13,7 @@ export const ONBOARDING_STEPS = [
     id: "url",
     title: "Your site",
     description: "We detect CMS/platform from public signals (no password).",
-    connectHint: (_p: Platform | null) => "",
+    connectHint: () => "",
   },
   {
     id: "connect",

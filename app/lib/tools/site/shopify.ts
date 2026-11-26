@@ -69,7 +69,7 @@ export function createShopifyConnector(cfg: ShopifyConnectorConfig): SiteConnect
       const r = (await invoke(cfg, "get_seo", { id: ref.id })) as { fields?: SeoFields };
       return r.fields ?? {};
     },
-    setSeoFields: async (ref, fields, _tier) => {
+    setSeoFields: async (ref, fields) => {
       const r = (await invoke(cfg, "set_seo", { id: ref.id, fields })) as {
         changeId?: string;
         status?: string;

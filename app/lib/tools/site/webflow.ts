@@ -1,5 +1,5 @@
 import { createHmac, createHash, randomBytes } from "node:crypto";
-import type { SeoFields, SiteConnector, WriteResult } from "./types";
+import type { SeoFields, SiteConnector } from "./types";
 
 export type WebflowConnectorConfig = {
   appBaseUrl: string;
@@ -55,7 +55,7 @@ export function createWebflowConnector(cfg: WebflowConnectorConfig): SiteConnect
       const r = (await invoke(cfg, "get_seo", { id: ref.id })) as { fields?: SeoFields };
       return r.fields ?? {};
     },
-    setSeoFields: async (ref, fields, _tier) => {
+    setSeoFields: async (ref, fields) => {
       const r = (await invoke(cfg, "set_seo", { id: ref.id, fields })) as { changeId?: string };
       return { changeId: r.changeId ?? `wf_${ref.id}`, status: "applied" };
     },

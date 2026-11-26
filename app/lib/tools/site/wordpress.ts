@@ -61,7 +61,7 @@ export function createWordPressConnector(cfg: WordPressConnectorConfig): SiteCon
       const r = (await invoke(cfg, "get_seo", { id: ref.id, url: ref.url })) as { fields?: SeoFields };
       return r.fields ?? {};
     },
-    setSeoFields: async (ref, fields, _tier) => {
+    setSeoFields: async (ref, fields) => {
       const r = (await invoke(cfg, "set_seo", { id: ref.id, url: ref.url, fields })) as { changeId?: string };
       return { changeId: r.changeId ?? `wp_${ref.id}`, status: "applied" } satisfies WriteResult;
     },
