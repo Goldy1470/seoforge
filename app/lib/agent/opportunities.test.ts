@@ -7,6 +7,7 @@ import { mapObservationToOpportunities, persistAndDedupeOpportunities } from "./
 const context = (settings: Partial<SiteContext["settings"]> = {}): SiteContext => ({
   orgId: "org-a", siteId: "site-a",
   site: { id: "site-a", org_id: "org-a", url: "https://example.com", platform: "wordpress", status: "active", settings: {}, created_at: "2026-01-01T00:00:00Z" },
+  businessProfile: { business_description: "", services: [], locations: [], important_pages: [], competitors: [], tracked_questions: [] },
   settings: { autonomy: "auto_low", protectedPaths: [], topicsToAvoid: [], brandVoiceNotes: "", weeklyChangeCap: 5, dryRun: true, killSwitch: false, ...settings },
   plan: { id: "starter", limits: {} }, connections: [], siteConnection: null, siteConnectionSecret: null, gscConnection: null,
 });
@@ -56,6 +57,16 @@ describe("opportunity mapping", () => {
     expect(results[0]!.score).toBeGreaterThan(results[1]!.score);
   });
 
+  it("boosts pages the owner marked as important", () => {
+    const siteContext = context();
+    siteContext.businessProfile.important_pages = ["https://www.example.com/priority/"];
+    const result = mapObservationToOpportunities(observation([
+      page("priority", { url: "https://example.com/priority", impressions: 100, position: 30 }),
+      page("other", { url: "https://example.com/other", impressions: 100, position: 30 }),
+    ]), siteContext);
+    expect(result.find((item) => item.target.pageId === "priority")?.score)
+      .toBeGreaterThan(result.find((item) => item.target.pageId === "other")?.score ?? 0);
+  });
   it("filters protected paths and excluded topics, and returns no work when checks pass", () => {
     const findings = observation([
       page("protected", { url: "https://example.com/account/profile" }),

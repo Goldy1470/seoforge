@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approveOwnerChange, requireOwnerAdmin, undoOwnerChange, type OwnerActionDeps, type OwnerSession } from "./owner-actions";
+import { approveOwnerChange, requireOwnerAdmin, saveOwnerSiteSettings, undoOwnerChange, type OwnerActionDeps, type OwnerSession } from "./owner-actions";
 import type { ApprovalRow, SiteChangeRow } from "./db/types";
 import { createFakeSiteConnector } from "./tools/site/fake";
 
@@ -46,6 +46,66 @@ describe("owner actions authorization", () => {
     expect(loaded).toBe(false);
   });
 
+  it("validates and persists the business profile under snake_case site settings", async () => {
+    let saved: Record<string, unknown> | undefined;
+    const scoped = deps({
+      async loadSite() {
+        return {
+          context: {
+            site: { url: "https://example.com", settings: {} },
+            settings: { weeklyChangeCap: 5 },
+            plan: { limits: { changes_per_week: 10 } },
+          } as never,
+          connector: createFakeSiteConnector(),
+        };
+      },
+      sites: {
+        async get() { return null; },
+        async updateSettings(orgId, siteId, settings) {
+          expect(orgId).toBe("org-a");
+          expect(siteId).toBe("site-a");
+          saved = settings;
+          return { id: siteId } as never;
+        },
+      },
+    });
+    await saveOwnerSiteSettings(owner, "site-a", {
+      autonomy: "auto_low", protectedPaths: [], topicsToAvoid: [], brandVoiceNotes: "Plain",
+      weeklyChangeCap: 5, dryRun: true, killSwitch: false,
+      businessProfile: {
+        business_description: "Local roofing company", services: ["Roof repair"], locations: ["Chennai"],
+        important_pages: ["https://www.example.com/roofing/"], competitors: ["www.rival.test"],
+        tracked_questions: ["Who repairs roofs?"],
+      },
+    }, scoped);
+    expect(saved).toMatchObject({
+      business_description: "Local roofing company",
+      services: ["Roof repair"],
+      locations: ["Chennai"],
+      important_pages: ["https://www.example.com/roofing"],
+      competitors: ["rival.test"],
+      tracked_questions: ["Who repairs roofs?"],
+    });
+  });
+
+  it("rejects foreign important-page URLs before updating site settings", async () => {
+    let updated = false;
+    const scoped = deps({
+      async loadSite() {
+        return {
+          context: { site: { url: "https://example.com", settings: {} }, settings: { weeklyChangeCap: 5 }, plan: { limits: { changes_per_week: 10 } } } as never,
+          connector: createFakeSiteConnector(),
+        };
+      },
+      sites: { async get() { return null; }, async updateSettings() { updated = true; return null; } },
+    });
+    await expect(saveOwnerSiteSettings(owner, "site-a", {
+      autonomy: "auto_low", protectedPaths: [], topicsToAvoid: [], brandVoiceNotes: "",
+      weeklyChangeCap: 5, dryRun: true, killSwitch: false,
+      businessProfile: { important_pages: ["https://foreign.test/path"] },
+    }, scoped)).rejects.toThrow("Important page URLs must belong to this site");
+    expect(updated).toBe(false);
+  });
   it("treats undo of a reverted change as a no-op", async () => {
     const result = await undoOwnerChange(owner, "change-a", deps());
     expect(result.reverted).toBe(false);

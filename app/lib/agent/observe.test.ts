@@ -15,6 +15,7 @@ function context(pages = 5, connectedGsc = true): SiteContext {
   return {
     orgId: "org_1", siteId: "site_1",
     site: { id: "site_1", org_id: "org_1", url: "https://example.test/", platform: "wordpress", status: "active", settings: {}, created_at: "2026-01-01T00:00:00Z" },
+    businessProfile: { business_description: "", services: [], locations: [], important_pages: [], competitors: [], tracked_questions: [] },
     settings: { autonomy: "approve_all", protectedPaths: [], topicsToAvoid: [], brandVoiceNotes: "", weeklyChangeCap: 5, dryRun: true, killSwitch: false },
     plan: { id: "starter", limits: { pages_fetched: pages, data_spend_micro: 100 } },
     connections, siteConnection: null, siteConnectionSecret: null,

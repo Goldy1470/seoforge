@@ -1,3 +1,4 @@
+import { parseBusinessProfile } from "./business-profile";
 import type { SiteChangeRow, SiteRow } from "./db/types";
 import type { TenantRepo } from "./db/repos";
 import type { ChangeLogPort, AuditWriter } from "./agent/act";
@@ -126,7 +127,7 @@ export async function undoOwnerChange(session: OwnerSession, changeId: string, d
 }
 
 export async function saveOwnerSiteSettings(session: OwnerSession, siteId: string, form: {
-  autonomy: string; protectedPaths: string[]; topicsToAvoid: string[]; brandVoiceNotes: string; weeklyChangeCap: number; dryRun: boolean; killSwitch: boolean;
+  autonomy: string; protectedPaths: string[]; topicsToAvoid: string[]; brandVoiceNotes: string; weeklyChangeCap: number; dryRun: boolean; killSwitch: boolean; businessProfile: unknown;
 }, deps: OwnerActionDeps): Promise<{ saved: boolean; reason?: string }> {
   const actor = requireOwnerAdmin(session);
   const { context } = await deps.loadSite(actor.orgId, siteId);
@@ -134,8 +135,10 @@ export async function saveOwnerSiteSettings(session: OwnerSession, siteId: strin
   if (!(["approve_all", "auto_low", "auto_all_auto"] as string[]).includes(form.autonomy)) throw new Error("Choose a valid autonomy setting.");
   if (!Number.isInteger(form.weeklyChangeCap) || form.weeklyChangeCap < 0 || form.weeklyChangeCap > planLimit) throw new Error(`Weekly change cap must be between 0 and ${planLimit}.`);
   const current = context.site.settings && typeof context.site.settings === "object" ? context.site.settings : {};
+  const businessProfile = parseBusinessProfile(form.businessProfile, context.site.url);
   const next = {
     ...current,
+    ...businessProfile,
     autonomy: form.autonomy,
     protected_paths: form.protectedPaths.map((path) => path.trim()).filter(Boolean).slice(0, 200),
     topics_to_avoid: form.topicsToAvoid.map((topic) => topic.trim()).filter(Boolean).slice(0, 100),
@@ -146,6 +149,6 @@ export async function saveOwnerSiteSettings(session: OwnerSession, siteId: strin
   };
   const updated = await deps.sites.updateSettings(actor.orgId, siteId, next);
   if (!updated) return { saved: false, reason: "Site not found for this organization." };
-  await deps.auditLog.record(actor.orgId, { actorId: actor.userId, action: "site.settings_updated", targetType: "site", targetId: siteId, payload: { changedFields: ["autonomy", "protected_paths", "topics_to_avoid", "brand_voice_notes", "weekly_change_cap", "dry_run", "kill_switch"] } });
+  await deps.auditLog.record(actor.orgId, { actorId: actor.userId, action: "site.settings_updated", targetType: "site", targetId: siteId, payload: { changedFields: ["autonomy", "protected_paths", "topics_to_avoid", "brand_voice_notes", "weekly_change_cap", "dry_run", "kill_switch", "business_description", "services", "locations", "important_pages", "competitors", "tracked_questions"] } });
   return { saved: true };
 }

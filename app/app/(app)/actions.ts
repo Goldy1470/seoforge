@@ -1,5 +1,7 @@
 "use server";
 
+import { businessProfileInputSchema } from "@/lib/business-profile";
+
 import { auth } from "@clerk/nextjs/server";
 import { wait } from "@trigger.dev/sdk";
 import { tasks } from "@trigger.dev/sdk";
@@ -74,6 +76,14 @@ export async function undoChangeAction(formData: FormData) {
 export async function saveSiteSettingsAction(formData: FormData) {
   const { session, deps } = await getOwnerContext();
   const parseLines = (key: string) => String(formData.get(key) ?? "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+  const businessProfile = businessProfileInputSchema.parse({
+    business_description: String(formData.get("businessDescription") ?? ""),
+    services: parseLines("services"),
+    locations: parseLines("locations"),
+    important_pages: parseLines("importantPages"),
+    competitors: parseLines("competitors"),
+    tracked_questions: parseLines("trackedQuestions"),
+  });
   await saveOwnerSiteSettings(session, String(formData.get("siteId") ?? ""), {
     autonomy: String(formData.get("autonomy") ?? ""),
     protectedPaths: parseLines("protectedPaths"),
@@ -82,6 +92,7 @@ export async function saveSiteSettingsAction(formData: FormData) {
     weeklyChangeCap: Number(formData.get("weeklyChangeCap")),
     dryRun: formData.get("dryRun") === "on",
     killSwitch: formData.get("killSwitch") === "on",
+    businessProfile,
   }, deps);
   revalidatePath("/settings");
 }

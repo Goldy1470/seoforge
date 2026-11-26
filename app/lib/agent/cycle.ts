@@ -88,7 +88,9 @@ export async function runWeeklyCycle(
   const planTokenCap = Math.min(run.limits.maxLlmTokens, deps.siteContext?.plan.limits.llm_tokens ?? run.limits.maxLlmTokens);
   const plannerProfile = deps.siteContext ? {
     name: String(deps.siteContext.site.settings.site_name ?? deps.siteContext.site.settings.name ?? new URL(deps.siteContext.site.url).hostname),
-    businessDescription: String(deps.siteContext.site.settings.business_description ?? deps.siteContext.site.settings.businessDescription ?? ""),
+    businessDescription: deps.siteContext.businessProfile.business_description,
+    services: deps.siteContext.businessProfile.services,
+    locations: deps.siteContext.businessProfile.locations,
     brandVoiceNotes: deps.siteContext.settings.brandVoiceNotes,
     topicsToAvoid: deps.siteContext.settings.topicsToAvoid,
   } : undefined;

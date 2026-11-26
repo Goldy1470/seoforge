@@ -63,3 +63,5 @@ After the runtime completion prompts: **Phase 14** — Bot log ingest.
 
 ## Round 2 — pilot readiness
 - [ ] Prompt 13 — local lint, tests, production build and jobs type-check pass; push and PR are pending explicit approval for external GitHub access.
+
+- [x] Prompt 14 — validated business profiles in settings and onboarding; planner context and important-page ranking use the saved profile.

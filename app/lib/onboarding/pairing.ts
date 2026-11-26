@@ -24,7 +24,8 @@ export function isPairingCodeRedeemable(state: { expiresAt: string | number | Da
 }
 
 export function onboardingResumeStep(state: { step?: unknown; siteStatus?: string }): number {
-  if (state.step === "complete" || state.step === "baseline") return 4;
+  if (state.step === "complete" || state.step === "baseline") return 5;
+  if (state.step === "business") return 4;
   if (state.step === "guardrails") return 3;
   if (state.step === "google") return 2;
   return state.siteStatus === "active" ? 2 : 1;

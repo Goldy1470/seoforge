@@ -1,3 +1,4 @@
+import { emptyBusinessProfile, parseBusinessProfile, type BusinessProfile } from "../business-profile";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_PLANS, planById } from "../tools/billing/plans";
 import type { PlanLimits } from "../tools/billing/types";
@@ -19,6 +20,7 @@ export type SiteContext = {
   orgId: string;
   siteId: string;
   site: SiteRow;
+  businessProfile: BusinessProfile;
   settings: {
     autonomy: "approve_all" | "auto_low" | "auto_all_auto";
     protectedPaths: string[];
@@ -151,6 +153,7 @@ export async function loadSiteContext(orgId: string, siteId: string, deps: SiteC
     orgId: org,
     siteId,
     site: site as SiteRow,
+    businessProfile: (() => { try { return parseBusinessProfile(settings, site.url); } catch { return emptyBusinessProfile(); } })(),
     settings: {
       autonomy: autonomy === "auto_low" || autonomy === "auto_all_auto" ? autonomy : "approve_all",
       protectedPaths: stringList(settings.protected_paths ?? settings.protectedPaths),

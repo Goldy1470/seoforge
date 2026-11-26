@@ -74,3 +74,6 @@ D-026: Plan ids, prices, descriptions, and usage caps are defined in the TypeScr
 D-027: Public audit requests use atomic Supabase IP/global rate windows and concurrency leases with short-lived URL-hash cache entries; production fails closed when shared guard storage is unavailable. Weekly runs persist sanitized page summaries for 30 days, experiment events expire after 180 days, and site change history is retained. Structured runtime logs contain generated request IDs and safe identifiers only; production core environment is validated at startup.
 
 D-028: CI validates the production Next.js build using dummy non-secret values for required startup configuration and type-checks Trigger.dev jobs using the app-installed TypeScript compiler. Local editor/agent skill artifacts remain untracked and are excluded by the root .gitignore.
+
+
+D-029: Business profile fields live as validated snake_case values in org-scoped sites.settings. Important pages receive a scoring boost after canonical URL normalization; competitor domains are normalized and duplicates rejected. Onboarding may prefill the business summary from a safe, same-site homepage fetch and remains skippable. Owner-entered profile data is delimited and escaped as untrusted planner reference data.

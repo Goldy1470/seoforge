@@ -5,7 +5,7 @@ import { loadSiteContext } from "./context";
 function fakeClient() {
   const scoped: Array<{ table: string; filters: Array<[string, unknown]> }> = [];
   const data: Record<string, Record<string, unknown>[]> = {
-    sites: [{ id: "site_1", org_id: "org_1", url: "https://example.test/", platform: "wordpress", status: "active", settings: { autonomy: "auto_low", protected_paths: ["/account"], topics_to_avoid: ["medical"], brand_voice_notes: "Friendly", weekly_change_cap: 7, dry_run: false }, created_at: "2026-01-01T00:00:00Z" }],
+    sites: [{ id: "site_1", org_id: "org_1", url: "https://example.test/", platform: "wordpress", status: "active", settings: { autonomy: "auto_low", protected_paths: ["/account"], topics_to_avoid: ["medical"], brand_voice_notes: "Friendly", business_description: "Local home repairs", services: ["Roof repair"], locations: ["Chennai"], important_pages: ["https://example.test/services"], competitors: ["rival.test"], tracked_questions: ["Who repairs roofs?"], weekly_change_cap: 7, dry_run: false }, created_at: "2026-01-01T00:00:00Z" }],
     subscriptions: [{ org_id: "org_1", plan_id: "pro", status: "active", created_at: "2026-01-02T00:00:00Z" }],
     plans: [{ id: "pro", limits: { pages_fetched: 2000, changes_per_week: 120, data_spend_micro: 8000 } }],
     site_connections: [
@@ -47,6 +47,7 @@ describe("site context loader", () => {
       client,
       decryptSecret: async (id) => { decrypted.push(id); return JSON.stringify({ signingSecret: "secret-value" }); },
     });
+    expect(context.businessProfile).toEqual({ business_description: "Local home repairs", services: ["Roof repair"], locations: ["Chennai"], important_pages: ["https://example.test/services"], competitors: ["rival.test"], tracked_questions: ["Who repairs roofs?"] });
     expect(context.settings).toMatchObject({ autonomy: "auto_low", protectedPaths: ["/account"], topicsToAvoid: ["medical"], brandVoiceNotes: "Friendly", weeklyChangeCap: 7, dryRun: false });
     expect(context.plan).toEqual({ id: "pro", limits: { pages_fetched: 2000, changes_per_week: 120, data_spend_micro: 8000 } });
     expect(context.siteConnection?.connector_type).toBe("wordpress");

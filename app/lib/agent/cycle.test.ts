@@ -15,6 +15,7 @@ function testContext(): SiteContext {
   return {
     orgId: "org_1", siteId: "site_1",
     site: { id: "site_1", org_id: "org_1", url: "https://example.com/", platform: "wordpress", status: "active", settings: {}, created_at: "2026-01-01T00:00:00Z" },
+    businessProfile: { business_description: "", services: [], locations: [], important_pages: [], competitors: [], tracked_questions: [] },
     settings: { autonomy: "approve_all", protectedPaths: [], topicsToAvoid: [], brandVoiceNotes: "", weeklyChangeCap: 10, dryRun: true, killSwitch: false },
     plan: { id: "starter", limits: { pages_fetched: 200, data_spend_micro: 1000 } },
     connections: [gscConnection], siteConnection: null, siteConnectionSecret: null, gscConnection,

@@ -5,12 +5,14 @@ import { useSearchParams } from "next/navigation";
 import { isVariant, type EventName } from "@/lib/experiments";
 import type { OnboardingDraft } from "@/lib/onboarding/steps";
 import { onboardingResumeStep } from "@/lib/onboarding/pairing";
+import { onboardingBusinessStepNext, prefillBusinessProfile } from "@/lib/onboarding/business-profile";
 
 type Site = { id: string; url: string; platform: string; status: string; settings?: Record<string, unknown> };
+type BusinessDraft = { businessDescription: string; services: string; locations: string };
 type Baseline = { summary: string; score: number | null; fixes: Array<{ key: string; label: string; status: string; recommendation: string; evidence: Record<string, unknown> }> };
 const initialDraft: OnboardingDraft = { url: "", platform: null, autonomy: "auto_low", protectedPaths: "", dryRun: true };
-const labels = ["Your site", "Connect platform", "Google Search Console", "Guardrails", "First report"];
-const descriptions = ["Add the public URL you want Rankra to look after.", "Connect WordPress or continue in report mode.", "Link the Google data Rankra uses to measure results.", "Choose what Rankra may change and which pages it must leave alone.", "Run a read-only audit of your real home page."];
+const labels = ["Your site", "Connect platform", "Google Search Console", "Guardrails", "Your business", "First report"];
+const descriptions = ["Add the public URL you want Rankra to look after.", "Connect WordPress or continue in report mode.", "Link the Google data Rankra uses to measure results.", "Choose what Rankra may change and which pages it must leave alone.", "Tell Rankra what your business offers. This step is optional.", "Run a read-only audit of your real home page."];
 
 async function jsonRequest(url: string, body?: unknown) {
   const response = await fetch(url, body === undefined ? { cache: "no-store" } : {
@@ -33,6 +35,8 @@ export function OnboardingWizard() {
   const [site, setSite] = useState<Site | null>(null);
   const [pairing, setPairing] = useState<{ code: string; expiresAt: string; appUrl: string } | null>(null);
   const [baseline, setBaseline] = useState<Baseline | null>(null);
+  const [business, setBusiness] = useState<BusinessDraft>({ businessDescription: "", services: "", locations: "" });
+  const prefilledSite = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -68,7 +72,7 @@ export function OnboardingWizard() {
       const resumeStep = onboardingResumeStep({ step: progress, siteStatus: existing.status });
       setStep(gscReturn ? 3 : resumeStep);
       if (gscReturn) void saveProgress(existing.id, "guardrails");
-      if (resumeStep === 4) {
+      if (resumeStep === 5) {
         const saved = await jsonRequest(`/api/onboarding/baseline?siteId=${encodeURIComponent(existing.id)}`).catch(() => null);
         if (live && saved) setBaseline(saved as Baseline);
       }
@@ -142,6 +146,23 @@ export function OnboardingWizard() {
     finally { setLoading(false); }
   }
 
+  useEffect(() => {
+    if (step !== 4 || !site || prefilledSite.current === site.id) return;
+    prefilledSite.current = site.id;
+    if (typeof site.settings?.business_description === "string" && site.settings.business_description.trim()) return;
+    let live = true;
+    void jsonRequest("/api/onboarding/homepage", { siteId: site.id }).then((homepage) => {
+      if (!live) return;
+      const suggestion = prefillBusinessProfile(homepage as { title?: string; metaDesc?: string }, {
+        business_description: business.businessDescription,
+      });
+      setBusiness((current) => ({
+        ...current,
+        businessDescription: current.businessDescription || suggestion.businessDescription,
+      }));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [business.businessDescription, site, step]);
   async function runBaseline() {
     if (!site) return;
     setLoading(true); setError(null);
@@ -152,6 +173,32 @@ export function OnboardingWizard() {
     finally { setLoading(false); }
   }
 
+  async function saveBusinessProfile(skipForNow: boolean) {
+    if (!site) return;
+    setLoading(true); setError(null);
+    try {
+      const splitLines = (value: string) => value.split("\n").map((item) => item.trim()).filter(Boolean);
+      const profileValid = true;
+      const onboarding = site.settings?.onboarding as Record<string, unknown> | undefined;
+      await jsonRequest("/api/onboarding/settings", {
+        siteId: site.id,
+        autonomy: draft.autonomy,
+        protectedPaths: splitLines(draft.protectedPaths),
+        dryRun: draft.dryRun,
+        businessProfile: {
+          business_description: business.businessDescription,
+          services: splitLines(business.services),
+          locations: splitLines(business.locations),
+          important_pages: Array.isArray(site.settings?.important_pages) ? site.settings.important_pages : [],
+          competitors: Array.isArray(site.settings?.competitors) ? site.settings.competitors : [],
+          tracked_questions: Array.isArray(site.settings?.tracked_questions) ? site.settings.tracked_questions : [],
+        },
+      });
+      void onboarding;
+      setStep(onboardingBusinessStepNext({ skipForNow, profileValid }));
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save business details"); }
+    finally { setLoading(false); }
+  }
   const report = baseline;
   return (
     <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
@@ -186,6 +233,24 @@ export function OnboardingWizard() {
         <button type="button" disabled={!site || loading} className="rounded-lg bg-zinc-900 px-4 py-2 text-white disabled:opacity-50" onClick={saveGuardrails}>{loading ? "Saving…" : "Save guardrails"}</button>
       </div>}
       {step === 4 && <div className="mt-4 space-y-3">
+        <p className="text-sm text-zinc-600">A few details help Rankra choose work that matters to your business. You can edit these later in Settings.</p>
+        <label className="block text-sm font-medium">What does your business do?
+          <textarea rows={3} maxLength={1200} className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2" value={business.businessDescription} onChange={(event) => setBusiness({ ...business, businessDescription: event.target.value })} placeholder="Use the homepage description as a starting point, then make it your own." />
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm font-medium">Main services or products
+            <textarea rows={3} className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2" value={business.services} onChange={(event) => setBusiness({ ...business, services: event.target.value })} placeholder="One per line" />
+          </label>
+          <label className="block text-sm font-medium">Locations served
+            <textarea rows={3} className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2" value={business.locations} onChange={(event) => setBusiness({ ...business, locations: event.target.value })} placeholder="One per line" />
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" disabled={!site || loading} onClick={() => saveBusinessProfile(false)} className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{loading ? "Saving…" : "Save and continue"}</button>
+          <button type="button" disabled={!site || loading} onClick={() => saveBusinessProfile(true)} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-50">Skip for now</button>
+        </div>
+      </div>}
+      {step === 5 && <div className="mt-4 space-y-3">
         {!report && <button type="button" disabled={!site || loading} onClick={runBaseline} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{loading ? "Auditing the real site…" : "Run dry-run baseline"}</button>}
         {report && <><div className="rounded-lg bg-lime-50 p-4"><p className="text-sm font-semibold">Here is what Rankra would change</p><pre className="mt-2 whitespace-pre-wrap text-xs">{report.summary}</pre><p className="mt-2 text-xs">Score: {report.score == null ? "n/a" : `${Math.round(report.score * 100)}%`} · {report.fixes.length} findings · dry-run, no site changes made</p></div>
           {report.fixes.length ? <ul className="space-y-2">{report.fixes.map((fix) => <li key={fix.key} className="rounded-lg border p-3"><p className="font-medium">{fix.label} <span className="text-xs uppercase text-amber-700">{fix.status}</span></p><p className="mt-1 text-sm text-zinc-600">{fix.recommendation}</p><pre className="mt-1 whitespace-pre-wrap text-xs text-zinc-500">{JSON.stringify(fix.evidence, null, 2)}</pre></li>)}</ul> : <p className="rounded border p-3 text-sm">No immediate fixes found on the home page.</p>}</>}

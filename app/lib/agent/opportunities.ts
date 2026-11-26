@@ -42,16 +42,31 @@ function valueFor(page: ObservedPage, field: string): string | null {
   return typeof evidence?.evidence.value === "string" ? evidence.evidence.value : null;
 }
 
-function importance(page: ObservedPage): number {
-  return page.kind === "page" && page.url.replace(/\/$/, "").split("/").length <= 4 ? 1.25 : 1;
+function importance(page: ObservedPage, importantPages: string[]): number {
+  const pageUrlKey = (value: string) => {
+    try {
+      const url = new URL(value);
+      url.hostname = url.hostname.toLowerCase().replace(/^www\./, "");
+      url.search = "";
+      url.hash = "";
+      if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\/+$/, "");
+      return url.toString().replace(/\/$/, "");
+    } catch {
+      return value.toLowerCase().replace(/\/$/, "");
+    }
+  };
+  const urlKey = pageUrlKey(page.canonicalUrl);
+  const important = importantPages.some((url) => pageUrlKey(url) === urlKey);
+  const pageTypeBoost = page.kind === "page" && page.url.replace(/\/$/, "").split("/").length <= 4 ? 1.25 : 1;
+  return pageTypeBoost * (important ? 1.5 : 1);
 }
 
-function impactFor(base: number, page: ObservedPage): number {
+function impactFor(base: number, page: ObservedPage, pageImportance: number): number {
   const impressions = page.metrics.current?.impressions;
   const position = page.metrics.current?.position;
   const traffic = impressions === null || impressions === undefined ? 1 : 1 + Math.log10(1 + Math.max(0, impressions));
   const opportunityWindow = position !== null && position !== undefined && position >= 5 && position <= 20 ? 2 : 1;
-  return Math.round(base * traffic * opportunityWindow * importance(page) * 100) / 100;
+  return Math.round(base * traffic * opportunityWindow * pageImportance * 100) / 100;
 }
 
 function isProtected(url: string, paths: string[]): boolean {
@@ -89,7 +104,7 @@ export function mapObservationToOpportunities(observation: Observation, context:
         impressions: page.metrics.current?.impressions ?? null,
         position: page.metrics.current?.position ?? null,
         clicks: page.metrics.current?.clicks ?? null,
-        pageImportance: importance(page),
+        pageImportance: importance(page, context.businessProfile.important_pages),
       };
       candidates.push({
         id: `opp_${page.id}_${mapped.type}_${mapped.field}`,
@@ -99,7 +114,7 @@ export function mapObservationToOpportunities(observation: Observation, context:
         evidence: { check: finding.check, detail: finding.detail, source: finding.source, metrics: page.metrics, inputs },
         riskTier: mapped.riskTier,
         effort: mapped.effort,
-        impact: impactFor(mapped.baseImpact, page),
+        impact: impactFor(mapped.baseImpact, page, inputs.pageImportance),
         score: 0,
         title: mapped.title,
         reason: finding.detail,

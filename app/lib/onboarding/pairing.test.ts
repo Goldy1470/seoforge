@@ -20,7 +20,8 @@ describe("onboarding pairing", () => {
 
   it("normalizes site origins and resumes the last saved step", () => {
     expect(normalizeSiteUrl("https://example.test/blog/page?q=1")).toBe("https://example.test");
-    expect(onboardingResumeStep({ step: "baseline", siteStatus: "active" })).toBe(4);
+    expect(onboardingResumeStep({ step: "business", siteStatus: "active" })).toBe(4);
+    expect(onboardingResumeStep({ step: "baseline", siteStatus: "active" })).toBe(5);
     expect(onboardingResumeStep({ step: "guardrails", siteStatus: "pending" })).toBe(3);
     expect(onboardingResumeStep({ step: "google", siteStatus: "pending" })).toBe(2);
     expect(onboardingResumeStep({ siteStatus: "active" })).toBe(2);
