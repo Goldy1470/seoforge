@@ -16,6 +16,8 @@ import { armAppliedOutcomes, createSupabaseOutcomeStore } from "../../app/lib/co
 import { waitForRunApprovals } from "./approval-wait";
 import { loadBillingUsage } from "../../app/lib/billing/usage";
 import { checkSubscriptionActive } from "../../app/lib/tools/billing/check";
+import { logApplicationError } from "../../app/lib/observability/logger";
+import { randomUUID } from "node:crypto";
 
 const payloadSchema = z.object({
   orgId: z.string(),
@@ -75,11 +77,19 @@ export const weeklySiteRun = schemaTask({
       const settings = current?.settings && typeof current.settings === "object" ? current.settings as Record<string, unknown> : {};
       return !current || current.status !== "active" || settings.kill_switch === true;
     };
-    const result = await runWeeklyCycle(effectivePayload, {
+    let result: Awaited<ReturnType<typeof runWeeklyCycle>>;
+    try {
+      result = await runWeeklyCycle(effectivePayload, {
       store: createAgentRunStore(db),
       planner: createAnthropicPlanner(),
       ...(repositories ? { opportunityRepository: repositories.opportunities } : {}),
       ...(repositories ? { llmUsageRepository: repositories.llmUsage } : {}),
+      pageSnapshots: {
+        async insertMany(orgId, siteId, rows) {
+          const { error } = await db.from("page_snapshots").insert(rows.map((row) => ({ org_id: orgId, site_id: siteId, ...row })));
+          if (error) throw new Error(error.message);
+        },
+      },
       ...(repositories && db ? { actDeps: {
         changeLog: createChangeLog(db),
         approvals: {
@@ -117,7 +127,11 @@ export const weeklySiteRun = schemaTask({
         checkKillSwitch: sitePaused,
         afterAct: async (runId) => { await waitForRunApprovals(db, payload.orgId, payload.siteId, runId); },
       } : {}),
-    });
+      });
+    } catch (error) {
+      logApplicationError(error, { requestId: payload.idempotencyKey ?? randomUUID(), orgId: payload.orgId, runId: payload.idempotencyKey, route: "trigger.weekly-site-run" });
+      throw error;
+    }
     if (repositories && db) {
       await armAppliedOutcomes(createSupabaseOutcomeStore(db));
       await createAndSaveWeeklyReport({

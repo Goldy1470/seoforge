@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { detectPlatform } from "@/lib/core/platform/detect";
+import { admitPublicRequest, PublicGuardError, readPublicJson } from "@/lib/observability/public-guard";
+import { logApplicationError, requestIdFrom } from "@/lib/observability/logger";
+
+const Body = z.object({ url: z.string().trim().min(1).max(2048), html: z.string().max(500_000).optional() });
 
 function platformFromUrl(url: string) {
   const u = url.toLowerCase();
@@ -11,8 +16,20 @@ function platformFromUrl(url: string) {
 }
 
 export async function POST(req: Request) {
-  const body = (await req.json()) as { url?: string; html?: string };
-  if (!body.url) return NextResponse.json({ error: "url required" }, { status: 400 });
-  const platform = body.html ? detectPlatform(body.html) : platformFromUrl(body.url);
-  return NextResponse.json({ platform, url: body.url });
+  const requestId = requestIdFrom(req);
+  try {
+    await admitPublicRequest(req, requestId);
+    const parsed = Body.safeParse(await readPublicJson(req));
+    if (!parsed.success) return NextResponse.json({ error: "url required" }, { status: 400, headers: { "x-request-id": requestId } });
+    const { url, html } = parsed.data;
+    const platform = html ? detectPlatform(html) : platformFromUrl(url);
+    return NextResponse.json({ platform, url }, { headers: { "x-request-id": requestId } });
+  } catch (err) {
+    if (err instanceof PublicGuardError) return NextResponse.json({ error: err.message }, {
+      status: err.status,
+      headers: { "x-request-id": requestId, ...(err.retryAfterSeconds ? { "retry-after": String(err.retryAfterSeconds) } : {}) },
+    });
+    logApplicationError(err, { requestId, route: "/api/onboarding/detect" });
+    return NextResponse.json({ error: "Could not detect the platform." }, { status: 500, headers: { "x-request-id": requestId } });
+  }
 }

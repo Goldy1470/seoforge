@@ -54,3 +54,4 @@ After the runtime completion prompts: **Phase 14** — Bot log ingest.
 - Async safe-fetch HTTP hops: stubbed in TS (URL/IP checks ported); full fetch in Phase 3 tool layer.
 - [x] Prompt 11 — Enforce billing plans, subscription states, usage limits, seats, and internal cost reporting.
 - [ ] Prompt 12 — Harden public endpoints, runtime logging, retention, and production configuration (do not deploy).
+- [x] Prompt 12 — Harden public fetches, proxy auth, structured logging, data retention, startup configuration, and 500-site scheduling.

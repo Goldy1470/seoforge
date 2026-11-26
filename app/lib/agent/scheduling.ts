@@ -1,5 +1,6 @@
 export type SchedulableSite = { id: string; org_id: string; status: string; settings: Record<string, unknown> };
 export type SubscriptionStatus = { org_id: string; status: string };
+export const WEEKLY_FANOUT_CONCURRENCY = 10;
 
 export function isoWeekKey(date: Date): string {
   const day = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
@@ -17,10 +18,18 @@ export function selectSchedulableSites<T extends SchedulableSite>(sites: T[], su
 export async function triggerWeeklySites<T extends SchedulableSite>(input: {
   sites: T[]; subscriptions: SubscriptionStatus[]; date: Date;
   trigger: (site: T, key: string) => Promise<unknown>;
+  concurrency?: number;
 }): Promise<{ triggered: number; skipped: number }> {
   const eligible = selectSchedulableSites(input.sites, input.subscriptions);
   const week = isoWeekKey(input.date);
-  for (const site of eligible) await input.trigger(site, `${site.id}:${week}`);
+  const concurrency = Math.max(1, Math.floor(input.concurrency ?? WEEKLY_FANOUT_CONCURRENCY));
+  let cursor = 0;
+  await Promise.all(Array.from({ length: Math.min(concurrency, eligible.length) }, async () => {
+    while (cursor < eligible.length) {
+      const site = eligible[cursor++];
+      if (site) await input.trigger(site, `${site.id}:${week}`);
+    }
+  }));
   return { triggered: eligible.length, skipped: input.sites.length - eligible.length };
 }
 

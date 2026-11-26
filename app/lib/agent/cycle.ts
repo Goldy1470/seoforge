@@ -24,6 +24,7 @@ export type WeeklyCycleDeps = ObserveDeps & {
   billingGate?: BillingGate;
   opportunityRepository?: OpportunityRepository;
   llmUsageRepository?: { insert(orgId: string, row: { site_id: string | null; model: string; input_tokens: number; output_tokens: number; cost_micro: number }): Promise<unknown> };
+  pageSnapshots?: { insertMany(orgId: string, siteId: string, rows: Array<{ captured_at: string; url: string; snapshot: Record<string, unknown> }>): Promise<unknown> };
   actDeps?: Omit<ActDeps, "runId" | "siteName">;
   checkKillSwitch?: () => Promise<boolean>;
   afterAct?: (runId: string, result: ActResult) => Promise<void>;
@@ -69,6 +70,10 @@ export async function runWeeklyCycle(
     run = await deps.store.setStep(payload.orgId, run.runId, "observe", {}, usage);
     observation = await observe(deps, payload.orgId, payload.siteId, run.limits);
     usage.pagesFetched += observation.budgetUsed.pagesFetched;
+    if (deps.pageSnapshots && observation.pages.length) await deps.pageSnapshots.insertMany(payload.orgId, payload.siteId, observation.pages.map((page) => ({
+      captured_at: new Date().toISOString(), url: page.url,
+      snapshot: { title: page.title, metaDescription: page.metaDescription, rubricScore: page.rubricScore, wordCount: page.wordCount, findings: page.findings, metrics: page.metrics, primaryQuery: page.primaryQuery },
+    })));
     usage.dataSpendMicro += observation.budgetUsed.dataSpendMicro;
     const mapped = deps.siteContext ? mapObservationToOpportunities(observation, deps.siteContext) : [];
     candidates = deps.opportunityRepository && mapped.length

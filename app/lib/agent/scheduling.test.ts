@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { canRunNow, isoWeekKey, selectSchedulableSites, triggerWeeklySites } from "./scheduling";
+import { canRunNow, isoWeekKey, selectSchedulableSites, triggerWeeklySites, WEEKLY_FANOUT_CONCURRENCY } from "./scheduling";
 const sites = [
   { id: "a", org_id: "paid", status: "active", settings: {} },
   { id: "b", org_id: "paid", status: "active", settings: { kill_switch: true } },
@@ -15,6 +15,20 @@ describe("weekly scheduling", () => {
     const trigger = vi.fn().mockResolvedValue(undefined);
     const result = await triggerWeeklySites({ sites, subscriptions: [{ org_id: "paid", status: "active" }], date: new Date("2026-01-01T12:00:00Z"), trigger });
     expect(result).toEqual({ triggered: 1, skipped: 3 }); expect(trigger).toHaveBeenCalledWith(sites[0], "a:2026-W01");
+  });
+  it("fans out 500 sites without exceeding the bounded trigger concurrency", async () => {
+    const many = Array.from({ length: 500 }, (_, index) => ({ id: `site-${index}`, org_id: "paid", status: "active", settings: {} }));
+    let active = 0;
+    let peak = 0;
+    const trigger = async () => {
+      active += 1;
+      peak = Math.max(peak, active);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      active -= 1;
+    };
+    const result = await triggerWeeklySites({ sites: many, subscriptions: [{ org_id: "paid", status: "active" }], date: new Date("2026-11-26T00:00:00Z"), trigger });
+    expect(result).toEqual({ triggered: 500, skipped: 0 });
+    expect(peak).toBe(WEEKLY_FANOUT_CONCURRENCY);
   });
   it("rate limits manual runs per site", () => {
     const now = new Date("2026-01-01T12:00:00Z");
