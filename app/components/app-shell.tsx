@@ -7,9 +7,11 @@ const nav = [
   { href: "/approvals", label: "Approvals" },
   { href: "/changes", label: "Changes" },
   { href: "/reports", label: "Reports" },
+  { href: "/preview", label: "Preview changes" },
   { href: "/citations", label: "Citations" },
   { href: "/alerts", label: "Alerts" },
   { href: "/settings", label: "Settings" },
+  { href: "/notifications", label: "Notifications" },
   { href: "/team", label: "Team" },
   { href: "/billing", label: "Billing" },
 ];

@@ -128,6 +128,7 @@ export async function undoOwnerChange(session: OwnerSession, changeId: string, d
 
 export async function saveOwnerSiteSettings(session: OwnerSession, siteId: string, form: {
   autonomy: string; protectedPaths: string[]; topicsToAvoid: string[]; brandVoiceNotes: string; weeklyChangeCap: number; dryRun: boolean; killSwitch: boolean; businessProfile: unknown;
+  ga4PropertyId?: string; ga4KeyEvents?: string[];
 }, deps: OwnerActionDeps): Promise<{ saved: boolean; reason?: string }> {
   const actor = requireOwnerAdmin(session);
   const { context } = await deps.loadSite(actor.orgId, siteId);
@@ -136,9 +137,15 @@ export async function saveOwnerSiteSettings(session: OwnerSession, siteId: strin
   if (!Number.isInteger(form.weeklyChangeCap) || form.weeklyChangeCap < 0 || form.weeklyChangeCap > planLimit) throw new Error(`Weekly change cap must be between 0 and ${planLimit}.`);
   const current = context.site.settings && typeof context.site.settings === "object" ? context.site.settings : {};
   const businessProfile = parseBusinessProfile(form.businessProfile, context.site.url);
+  const ga4PropertyId = (form.ga4PropertyId ?? "").trim();
+  const ga4KeyEvents = [...new Set(form.ga4KeyEvents ?? [])].map((event) => event.trim()).filter(Boolean);
+  if (ga4PropertyId && !/^\d{4,20}$/.test(ga4PropertyId)) throw new Error("Enter a valid GA4 property ID (digits only).");
+  if (ga4KeyEvents.length > 3 || ga4KeyEvents.some((event) => !/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(event))) throw new Error("Choose up to three valid GA4 key events.");
   const next = {
     ...current,
     ...businessProfile,
+    ga4_property_id: ga4PropertyId,
+    ga4_key_events: ga4KeyEvents,
     autonomy: form.autonomy,
     protected_paths: form.protectedPaths.map((path) => path.trim()).filter(Boolean).slice(0, 200),
     topics_to_avoid: form.topicsToAvoid.map((topic) => topic.trim()).filter(Boolean).slice(0, 100),

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createServiceClient } from "@/lib/db/client";
 import { requireOnboardingOrg } from "@/lib/onboarding/auth";
 import { normalizeSiteUrl } from "@/lib/onboarding/pairing";
+import { recordProductEvent } from "@/lib/analytics/product-events";
 
 const Body = z.object({ url: z.string().url().max(2048), platform: z.string().min(1).max(40), auditUrl: z.string().url().max(2048).optional() });
 export async function GET() {
@@ -25,8 +26,10 @@ export async function POST(req: Request) {
   try { url = normalizeSiteUrl(body.data.url); } catch { return NextResponse.json({ error: "Enter a valid public site URL" }, { status: 400 }); }
   const db = createServiceClient();
   if (!db) return NextResponse.json({ error: "Database unavailable" }, { status: 503 });
+  const { data: priorOrg } = await db.from("orgs").select("id").eq("id", owner.orgId).maybeSingle();
   const { error: orgError } = await db.from("orgs").upsert({ id: owner.orgId, name: owner.orgId }, { onConflict: "id", ignoreDuplicates: true });
   if (orgError) return NextResponse.json({ error: "Unable to create organization record" }, { status: 500 });
+  if (!priorOrg) await recordProductEvent(db, { orgId: owner.orgId, event: "signed_up", idempotencyKey: `signed-up:${owner.orgId}` });
   const { data: existing } = await db.from("sites").select("id,settings").eq("org_id", owner.orgId).eq("url", url).maybeSingle();
   const settings = existing?.settings && typeof existing.settings === "object" ? existing.settings as Record<string, unknown> : {};
   const previous = settings.onboarding && typeof settings.onboarding === "object" ? settings.onboarding as Record<string, unknown> : {};

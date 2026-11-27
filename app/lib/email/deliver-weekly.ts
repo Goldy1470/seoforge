@@ -58,14 +58,18 @@ export async function deliverWeeklyReport(
   }
 
   const reportUrl = new URL("/reports", deps.appUrl).toString();
-  const html = `${input.snapshot.html}<p style="font:16px/1.5 Arial,sans-serif;max-width:640px;margin:0 auto;padding:0 16px 24px"><a href="${reportUrl}">Open this report in Rankra</a> to approve drafts or undo a change.</p>`;
-  const text = `${input.snapshot.text}\n\nOpen this report in Rankra to approve drafts or undo a change: ${reportUrl}`;
+  const preferencesUrl = new URL("/notifications", deps.appUrl).toString();
+  const feedbackUrl = new URL(`/api/reports/feedback?reportId=${encodeURIComponent(input.reportId)}`, deps.appUrl).toString();
+  const html = `${input.snapshot.html}<p style="font:16px/1.5 Arial,sans-serif;max-width:640px;margin:0 auto;padding:0 16px 24px"><a href="${reportUrl}">Open this report in Rankra</a> to review your site.</p><p style="font:16px/1.5 Arial,sans-serif;max-width:640px;margin:0 auto;padding:0 16px 24px">Was this week's work useful? <a href="${feedbackUrl}&value=yes">Yes</a> · <a href="${feedbackUrl}&value=no">No</a></p><p style="font:14px/1.5 Arial,sans-serif;max-width:640px;margin:0 auto;padding:0 16px 24px"><a href="${preferencesUrl}">Manage notification preferences</a></p>`;
+  const text = `${input.snapshot.text}\n\nOpen this report in Rankra: ${reportUrl}\n\nWas this week's work useful?\nYes: ${feedbackUrl}&value=yes\nNo: ${feedbackUrl}&value=no\n\nManage notification preferences: ${preferencesUrl}`;
 
   const failures: string[] = [];
   let sent = 0;
+  const emailIds: string[] = [];
   for (const address of to) {
     try {
-      await deps.mailer.send({ to: address, subject: input.snapshot.title, text, html });
+      const receipt = await deps.mailer.send({ to: address, subject: input.snapshot.title, text, html });
+      emailIds.push(receipt.id);
       sent += 1;
     } catch (err) {
       failures.push(err instanceof Error ? err.message : "send failed");
@@ -80,6 +84,7 @@ export async function deliverWeeklyReport(
     emailStatus: failures.length ? "partially_sent" : "sent",
     emailedAt: now().toISOString(),
     emailRecipients: sent,
+    emailIds,
   });
   return { status: "sent", recipients: sent };
 }

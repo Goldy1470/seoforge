@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e:wordpress": "npx --yes tsx ../scripts/e2e-wordpress.ts"
+    "e2e:wordpress": "npx --yes tsx ../scripts/e2e-wordpress.ts",
+    "staging:smoke": "npx --yes tsx ../scripts/staging-smoke.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.106",

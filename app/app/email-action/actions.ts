@@ -9,6 +9,7 @@ import { loadSiteContext } from "@/lib/agent/context";
 import { createSiteConnector } from "@/lib/tools/site/factory";
 import { approveOwnerChange, rejectOwnerChange, undoOwnerChange, requireOwnerAdmin } from "@/lib/owner-actions";
 import { verifyEmailActionToken } from "@/lib/email/action-token";
+import { recordProductEvent } from "@/lib/analytics/product-events";
 
 export async function executeEmailAction(formData: FormData) {
   const token = String(formData.get("token") ?? "");
@@ -39,8 +40,15 @@ export async function executeEmailAction(formData: FormData) {
     },
   };
   const session = { userId: actor.userId, orgId: actor.orgId, orgRole: clerk.orgRole ?? null };
-  if (claims.action === "approve") await approveOwnerChange(session, claims.targetId, deps);
-  else if (claims.action === "reject") await rejectOwnerChange(session, claims.targetId, deps);
-  else await undoOwnerChange(session, claims.targetId, deps);
+  if (claims.action === "approve") {
+    const result = await approveOwnerChange(session, claims.targetId, deps);
+    if (result.handled) try { await recordProductEvent(db, { orgId: actor.orgId, userId: actor.userId, siteId: claims.siteId, event: "approval_decided", idempotencyKey: `approval:${claims.targetId}:approved`, properties: { decision: "approved" } }); } catch { /* telemetry is best effort */ }
+  } else if (claims.action === "reject") {
+    const result = await rejectOwnerChange(session, claims.targetId, deps);
+    if (result.handled) try { await recordProductEvent(db, { orgId: actor.orgId, userId: actor.userId, siteId: claims.siteId, event: "approval_decided", idempotencyKey: `approval:${claims.targetId}:rejected`, properties: { decision: "rejected" } }); } catch { /* telemetry is best effort */ }
+  } else {
+    const result = await undoOwnerChange(session, claims.targetId, deps);
+    if (result.reverted) try { await recordProductEvent(db, { orgId: actor.orgId, userId: actor.userId, siteId: claims.siteId, event: "change_undone", idempotencyKey: `change:${claims.targetId}:undo` }); } catch { /* telemetry is best effort */ }
+  }
   revalidatePath("/approvals"); revalidatePath("/changes"); revalidatePath("/dashboard");
 }

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { getOwnerSites } from "@/lib/owner-data";
 import { runSiteNowAction, saveSiteSettingsAction } from "../actions";
+import { Ga4EventPicker } from "@/components/ga4-event-picker";
 
 function lines(value: unknown): string {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string").join("\n") : "";
@@ -40,6 +41,10 @@ async function SettingsData() {
           <div><label className="eyebrow" htmlFor="competitors">Competitors</label><textarea id="competitors" name="competitors" rows={4} defaultValue={lines(settings.competitors)} placeholder="example-competitor.com" className="field mt-2 min-h-28 resize-y" /><p className="mt-2 text-xs text-mute">Domains only. Duplicate domains are rejected after normalization.</p></div>
           <div><label className="eyebrow" htmlFor="trackedQuestions">Questions customers ask</label><textarea id="trackedQuestions" name="trackedQuestions" rows={4} defaultValue={lines(settings.tracked_questions)} placeholder="One customer question per line" className="field mt-2 min-h-28 resize-y" /><p className="mt-2 text-xs text-mute">Up to 20 questions for citation tracking.</p></div>
         </div>
+      </section>
+      <section className="space-y-4 border-t border-line pt-5" aria-labelledby="ga4-title">
+        <div><p className="eyebrow">Measure useful outcomes</p><h2 id="ga4-title" className="h-lg mt-1">Google Analytics 4</h2><p className="mt-2 text-sm text-mute">Connect GA4 during onboarding, then enter its property ID and up to three key event names. Reports compare aligned periods and hide small samples.</p></div>
+        <Ga4EventPicker propertyId={String(settings.ga4_property_id ?? "")} selected={lines(settings.ga4_key_events).split("\n").filter(Boolean)} />
       </section>
       <div><label className="eyebrow" htmlFor="weeklyChangeCap">Weekly change limit</label><input id="weeklyChangeCap" name="weeklyChangeCap" type="number" min={0} max={500} defaultValue={cap} className="field mt-2 max-w-40" /><p className="mt-2 text-xs text-mute">The plan limit is enforced when you save.</p></div>
       <div className="space-y-3 border-t border-line pt-5">

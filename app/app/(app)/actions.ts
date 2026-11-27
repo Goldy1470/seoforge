@@ -14,6 +14,11 @@ import { loadSiteContext } from "@/lib/agent/context";
 import { createSiteConnector } from "@/lib/tools/site/factory";
 import type { OwnerActionDeps, OwnerSession } from "@/lib/owner-actions";
 import { canRunNow, REPORTING_SUBSCRIPTION_STATUSES } from "@/lib/agent/scheduling";
+import { recordProductEvent } from "@/lib/analytics/product-events";
+import { isProtectedPath } from "@/lib/tools/site/guardrails";
+import { loadBillingUsage } from "@/lib/billing/usage";
+import { planById } from "@/lib/tools/billing/plans";
+import { canApplyPreview } from "@/lib/preview/apply";
 
 async function getOwnerContext(): Promise<{ session: OwnerSession; deps: OwnerActionDeps }> {
   const clerk = await auth();
@@ -41,7 +46,10 @@ async function getOwnerContext(): Promise<{ session: OwnerSession; deps: OwnerAc
 
 export async function approveChangeAction(formData: FormData) {
   const { session, deps } = await getOwnerContext();
-  await approveOwnerChange(session, String(formData.get("approvalId") ?? ""), deps);
+  const approvalId = String(formData.get("approvalId") ?? "");
+  const result = await approveOwnerChange(session, approvalId, deps);
+  const db = createServiceClient();
+  if (db && result.handled) try { await recordProductEvent(db, { orgId: session.orgId!, userId: session.userId, event: "approval_decided", idempotencyKey: `approval:${approvalId}:approved`, properties: { decision: "approved" } }); } catch { /* analytics must not change the approval outcome */ }
   revalidatePath("/approvals");
   revalidatePath("/changes");
   revalidatePath("/dashboard");
@@ -49,7 +57,10 @@ export async function approveChangeAction(formData: FormData) {
 
 export async function rejectChangeAction(formData: FormData) {
   const { session, deps } = await getOwnerContext();
-  await rejectOwnerChange(session, String(formData.get("approvalId") ?? ""), deps);
+  const approvalId = String(formData.get("approvalId") ?? "");
+  const result = await rejectOwnerChange(session, approvalId, deps);
+  const db = createServiceClient();
+  if (db && result.handled) try { await recordProductEvent(db, { orgId: session.orgId!, userId: session.userId, event: "approval_decided", idempotencyKey: `approval:${approvalId}:rejected`, properties: { decision: "rejected" } }); } catch { /* analytics must not change the approval outcome */ }
   revalidatePath("/approvals");
   revalidatePath("/changes");
 }
@@ -68,7 +79,10 @@ export async function editAndApproveChangeAction(formData: FormData) {
 
 export async function undoChangeAction(formData: FormData) {
   const { session, deps } = await getOwnerContext();
-  await undoOwnerChange(session, String(formData.get("changeId") ?? ""), deps);
+  const changeId = String(formData.get("changeId") ?? "");
+  const result = await undoOwnerChange(session, changeId, deps);
+  const db = createServiceClient();
+  if (db && result.reverted) try { await recordProductEvent(db, { orgId: session.orgId!, userId: session.userId, event: "change_undone", idempotencyKey: `change:${changeId}:undo` }); } catch { /* analytics must not change the undo outcome */ }
   revalidatePath("/changes");
   revalidatePath("/dashboard");
 }
@@ -93,6 +107,8 @@ export async function saveSiteSettingsAction(formData: FormData) {
     dryRun: formData.get("dryRun") === "on",
     killSwitch: formData.get("killSwitch") === "on",
     businessProfile,
+    ga4PropertyId: String(formData.get("ga4PropertyId") ?? ""),
+    ga4KeyEvents: parseLines("ga4KeyEvents"),
   }, deps);
   revalidatePath("/settings");
 }
@@ -119,4 +135,67 @@ export async function runSiteNowAction(formData: FormData) {
     orgId: session.orgId!, siteId, dryRun: false, killSwitch: false, idempotencyKey,
   } as never, { idempotencyKey, concurrencyKey: session.orgId! });
   revalidatePath("/dashboard"); revalidatePath("/reports");
+}
+
+/** Applies only selected stored AUTO previews, after payment and a live before-value check. */
+export async function applyPreviewChangesAction(formData: FormData) {
+  const { session, deps } = await getOwnerContext();
+  const orgId = session.orgId!;
+  const db = createServiceClient();
+  if (!db) throw new Error("Site data is unavailable.");
+  const selected = formData.getAll("changeId").map(String).filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 50);
+  if (!selected.length) throw new Error("Choose at least one safe preview to apply.");
+  const { data: subscription, error } = await db.from("subscriptions").select("status,plan_id").eq("org_id", orgId).maybeSingle();
+  if (error) throw new Error("Could not check your plan.");
+  if (subscription?.status !== "active") {
+    const billingUrl = new URL("/billing", process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000");
+    throw new Error(`An active paid plan is required. Upgrade first: ${billingUrl.pathname}`);
+  }
+  const plan = subscription ? planById(subscription.plan_id) : undefined;
+  const usage = await loadBillingUsage(db, orgId);
+  const weeklyCap = plan?.limits.changes_per_week ?? 0;
+  if (!plan || usage.changesThisWeek + selected.length > weeklyCap) {
+    throw new Error(`This would exceed your plan's remaining weekly changes (${Math.max(0, weeklyCap - usage.changesThisWeek)} available). Choose fewer previews or wait for the limit to reset.`);
+  }
+  const repos = createRepositories(db);
+  let applied = 0; let skipped = 0;
+  for (const id of selected) {
+    const change = await repos.changes.get(orgId, id);
+    if (!change || change.status !== "preview" || change.risk_tier !== "AUTO") { skipped += 1; continue; }
+    const { context, connector } = await deps.loadSite(orgId, change.site_id);
+    if (context.site.status !== "active" || context.settings.killSwitch || isProtectedPath(new URL(change.target_url).pathname, context.settings.protectedPaths)) { skipped += 1; continue; }
+    const ref = { id: change.target_id, kind: change.target_kind as "page" | "post" | "product" | "collection", url: change.target_url };
+    const fields = await connector.getSeoFields(ref);
+    const current = change.field === "title" ? fields.title : change.field === "metaDescription" ? fields.metaDescription
+      : change.field === "canonical" ? fields.canonical : change.field === "robots" ? fields.robots
+        : change.field === "schema" ? fields.schemaJsonLd : undefined;
+    const eligibility = canApplyPreview({ status: change.status, riskTier: change.risk_tier, siteActive: context.site.status === "active",
+      paused: context.settings.killSwitch, protectedPage: isProtectedPath(new URL(change.target_url).pathname, context.settings.protectedPaths),
+      currentValue: current, beforeValue: change.before_value });
+    if (!eligibility.allowed) { skipped += 1; continue; }
+    const { data: claimed, error: claimError } = await db.from("site_changes").update({ status: "pending" })
+      .eq("org_id", orgId).eq("site_id", change.site_id).eq("id", id).eq("risk_tier", "AUTO").eq("status", "preview").select("id").maybeSingle();
+    if (claimError) throw new Error("Could not reserve this preview for a safe apply.");
+    if (!claimed) { skipped += 1; continue; }
+    const desired = String(change.after_value ?? "");
+    let result;
+    try {
+      result = change.field === "schema" ? await connector.setSchema(ref, desired)
+        : change.field === "altText" ? await connector.setAltText(ref, change.target_id, desired)
+          : await connector.setSeoFields(ref, { [change.field]: desired }, "AUTO");
+    } catch (error) {
+      await db.from("site_changes").update({ status: "preview" }).eq("org_id", orgId).eq("site_id", change.site_id).eq("id", id).eq("status", "pending");
+      throw error;
+    }
+    if (result.status !== "applied") {
+      await db.from("site_changes").update({ status: "preview" }).eq("org_id", orgId).eq("site_id", change.site_id).eq("id", id).eq("status", "pending");
+      skipped += 1; continue;
+    }
+    await repos.changes.update(orgId, id, { status: "applied", platform_change_id: result.changeId });
+    await repos.auditLog.record(orgId, { actorId: session.userId, action: "preview.applied", targetType: "site_change", targetId: id, payload: { siteId: change.site_id } });
+    try { await recordProductEvent(db, { orgId, siteId: change.site_id, userId: session.userId, event: "first_change_applied", idempotencyKey: `first-change-applied:${orgId}` }); } catch { /* telemetry is best effort */ }
+    applied += 1;
+  }
+  revalidatePath("/preview"); revalidatePath("/changes"); revalidatePath("/dashboard");
+  if (!applied) throw new Error(`No changes were applied. ${skipped} preview(s) changed or could not be applied safely; run a fresh preview.`);
 }

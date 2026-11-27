@@ -27,6 +27,7 @@ async function DashboardData() {
           <p className="eyebrow">{card.label}</p><p className="mt-2 text-3xl font-medium tracking-tight">{card.value}</p><p className="mt-2 text-sm text-mute">{card.hint}</p>
         </section>)}
       </div>
+      {data.previewsThisWeek > 0 ? <section className="sheet flex flex-wrap items-center justify-between gap-3 p-5"><div><h2 className="font-semibold">Your preview is ready</h2><p className="mt-1 text-sm text-mute">Review each suggested change before deciding what to apply.</p></div><Link className="btn btn-ink" href="/preview">See proposed changes →</Link></section> : null}
       <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
         <section className="sheet p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="h-lg">Recent changes</h2><Link className="link text-sm" href="/changes">View history</Link></div>

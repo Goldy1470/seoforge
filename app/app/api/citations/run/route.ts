@@ -5,6 +5,7 @@ import { createSupabaseCitationStore, runWeeklyCitationBatch } from "@/lib/citat
 import { planById } from "@/lib/tools/billing/plans";
 import { createComposioGsc } from "@/lib/tools/google/composio";
 import { createTregDataProvider } from "@/lib/tools/data/treg-provider";
+import { createAnthropicAnswerChecker } from "@/lib/citations/anthropic-answer";
 
 const strings = (value: unknown, max: number): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v.trim().length > 0).slice(0, max) : [];
@@ -53,6 +54,20 @@ export async function POST(req: Request) {
   );
   const composioKey = process.env.COMPOSIO_API_KEY;
   const tregToken = process.env.TREG_TOKEN;
+  const apiAnswer = process.env.ANTHROPIC_API_KEY ? createAnthropicAnswerChecker({
+    onUsage: async (usage) => {
+      const { error: usageError } = await db.from("llm_usage").insert({
+        org_id: orgId, site_id: siteId, model: "claude-haiku-5-5", input_tokens: usage.inputTokens,
+        output_tokens: usage.outputTokens, cost_micro: Math.max(0, usage.costMicro - usage.webSearchRequests * 10_000),
+      });
+      if (usageError) throw new Error("Could not record AI answer token usage");
+      const { error: costError } = await db.from("provider_costs").insert({
+        org_id: orgId, site_id: siteId, provider: "anthropic", operation: "web_search_citation_check",
+        cost_micro: usage.webSearchRequests * 10_000, meta: { model: "claude-haiku-5-5", webSearchRequests: usage.webSearchRequests },
+      });
+      if (costError) throw new Error("Could not record AI answer provider cost");
+    },
+  }) : undefined;
 
   const summary = await runWeeklyCitationBatch({
     orgId,
@@ -81,6 +96,7 @@ export async function POST(req: Request) {
           }
         : {}),
       ...(gscConnected && composioKey ? { gsc: createComposioGsc({ apiKey: composioKey }) } : {}),
+      ...(apiAnswer ? { apiAnswer } : {}),
       trackedQuestions: strings(settings.tracked_questions, 20),
       competitors: strings(settings.competitors, 10),
     },

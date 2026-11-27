@@ -766,3 +766,14 @@ everyone else, the A/B view handles zero data.
   platform) before marketing them as "does it for you".
 - Agency portfolio: bulk approvals, client-ready reports, white-label.
 - Bot log ingest via the WordPress plugin.
+
+## Round 2 progress (2026-11-28)
+
+- Prompt 13: local code/CI preparation is committed in `8ef12e2`; pushing and opening the PR remain pending explicit approval for the GitHub remote (`https://github.com/Goldy1470/seoforge.git`, target `master`). Automatic review rejected the prior broad authorization. Do not retry until the user explicitly authorizes that external transfer.
+- Prompt 14: completed in `29ba15e`.
+- Prompt 15: approval batching, critical delivery, opt-out handling, critical-alert bypass, delivery status, and feedback links are implemented. Tests cover batching/idempotency, preference suppression, critical bypass, and the 24-hour dedupe window.
+- Prompt 16: installed SDK hosted-search adapter, usage and cost recording, manual/weekly wiring, cap enforcement, and label are implemented with injected tests. Confirm model availability and exact provider usage metadata in staging.
+- Prompt 17: GA4 OAuth completion is verified with Composio before the connection is stored; event names are read from the property and reports show low-sample-filtered landing-page counts. Property discovery remains manual, and matured change verdicts do not yet include page-level GA4 deltas.
+- Prompt 18: `docs/staging.md` and `scripts/staging-smoke.ts` cover isolated org/site setup, WordPress pairing, a capped weekly Trigger run, one-AUTO-write verification, live-page check, undo, and delivered Resend receipt. The config-only path does not need the approval flag; `--run-live` requires `STAGING_SMOKE_APPROVED=true`. No live or billable call was made; the owner must approve before running the live command.
+- Prompt 19: stored preview UI, active paid-plan apply, live-value recheck, return-to-preview checkout continuity, and per-change selection persistence in the current browser tab are implemented. The all-pages 375px visual pass remains unfinished.
+- Prompt 20: event schema/hooks, verified GSC connection event, org-level admin metrics, A/B results, feedback capture, page-level internal-admin allowlist enforcement, and a tested zero-visitor rate calculation are implemented. Full page-level authorization and zero-data rendering still need staging-backed coverage.

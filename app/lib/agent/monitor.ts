@@ -55,7 +55,7 @@ export async function runDailyMonitor(site: SiteConnector, options: {
       try {
         const inspected = await options.gsc.inspectUrl(options.siteUrl, page.url, { orgId: options.orgId }) as { inspectionResult?: { indexStatusResult?: { coverageState?: string } }; indexStatusResult?: { coverageState?: string } };
         const state = inspected.inspectionResult?.indexStatusResult?.coverageState ?? inspected.indexStatusResult?.coverageState ?? "";
-        if (state && (!/indexed/i.test(state) || /not indexed|excluded|blocked|error/i.test(state))) findings.push({ code: "deindexed", message: `Search Console reports this page as ${state}.`, severity: "warn", targetUrl: page.url });
+        if (state && (!/indexed/i.test(state) || /not indexed|excluded|blocked|error/i.test(state))) findings.push({ code: "deindexed", message: `Search Console reports this page as ${state}.`, severity: "critical", targetUrl: page.url });
       } catch { /* URL inspection is optional and can be quota-limited. */ }
     }
   }

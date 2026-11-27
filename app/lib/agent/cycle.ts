@@ -5,7 +5,7 @@ import { actOnPlan, type ActDeps } from "./act";
 import { verifyChanges } from "./verify";
 import { buildWeeklyReport } from "./report";
 import type { AgentRunStore } from "./store";
-import type { AgentRunPayload } from "./types";
+import type { AgentRunPayload, RunLimits } from "./types";
 import type { GuardrailContext as SiteGuardrails } from "../tools/site/types";
 import type { BillingCheckResult } from "../tools/billing/types";
 import { mapObservationToOpportunities, persistAndDedupeOpportunities, type OpportunityRepository, type OpportunityCandidate } from "./opportunities";
@@ -20,6 +20,7 @@ export type BillingGate = () => BillingCheckResult;
 export type WeeklyCycleDeps = ObserveDeps & {
   store: AgentRunStore;
   planner: Planner;
+  runLimits?: RunLimits;
   guardrails: Omit<SiteGuardrails, "changesApplied"> & { changesApplied?: number };
   billingGate?: BillingGate;
   opportunityRepository?: OpportunityRepository;
@@ -52,7 +53,7 @@ export async function runWeeklyCycle(
     }
   }
 
-  let run = await deps.store.create(payload.orgId, payload.siteId, DEFAULT_LIMITS, payload);
+  let run = await deps.store.create(payload.orgId, payload.siteId, deps.runLimits ?? DEFAULT_LIMITS, payload);
   const usage = { ...run.usage };
   if (run.step === "completed") return { runId: run.runId, report: String(run.payload.report ?? "Run completed."), plannerMode: run.payload.plannerMode as PlannerMode | undefined };
   if (run.step === "aborted") return { runId: run.runId, report: String(run.payload.reason ?? "Run aborted."), aborted: String(run.payload.reason ?? "aborted") };

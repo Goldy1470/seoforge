@@ -3,6 +3,7 @@ import { verifyDodoWebhook } from "@/lib/billing/dodo/verify";
 import { dodoEventSchema } from "@/lib/billing/dodo/events";
 import { applyDodoWebhookEvent } from "@/lib/billing/sync";
 import { createMemorySubscriptionStore } from "@/lib/billing/subscriptions";
+import { recordProductEvent } from "@/lib/analytics/product-events";
 
 const memory = createMemorySubscriptionStore();
 
@@ -53,7 +54,13 @@ export async function POST(req: Request) {
       p_period_end: row.currentPeriodEnd ?? null,
     });
     if (error) return new Response("Could not apply subscription event", { status: 500 });
-    return Response.json({ ok: true, replay: data === false });
+    if (data === false) return Response.json({ ok: true, replay: true });
+    if (row.status === "active") {
+      try { await recordProductEvent(supa, { orgId: row.orgId, event: "subscription_started", idempotencyKey: `subscription-started:${row.orgId}` }); } catch { /* billing state is already committed */ }
+    } else if (row.status === "cancelled") {
+      try { await recordProductEvent(supa, { orgId: row.orgId, event: "subscription_cancelled", idempotencyKey: `subscription-cancelled:${eventId}` }); } catch { /* billing state is already committed */ }
+    }
+    return Response.json({ ok: true, replay: false });
   }
 
   const result = await applyDodoWebhookEvent(memory, event, eventId);

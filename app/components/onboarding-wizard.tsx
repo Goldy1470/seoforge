@@ -29,6 +29,7 @@ export function OnboardingWizard() {
   const handoffVisitor = search.get("visitor") ?? "";
   const handoffVariant = search.get("v") ?? "";
   const gscReturn = search.get("gsc") === "connected";
+  const ga4Return = search.get("ga4") === "connected";
   const isAuditHandoff = search.get("from") === "audit";
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<OnboardingDraft>({ ...initialDraft, url: handoffUrl });
@@ -70,15 +71,21 @@ export function OnboardingWizard() {
       });
       const progress = (existing.settings?.onboarding as Record<string, unknown> | undefined)?.step;
       const resumeStep = onboardingResumeStep({ step: progress, siteStatus: existing.status });
-      setStep(gscReturn ? 3 : resumeStep);
-      if (gscReturn) void saveProgress(existing.id, "guardrails");
+      setStep(gscReturn || ga4Return ? 3 : resumeStep);
+      if (gscReturn || ga4Return) {
+        void saveProgress(existing.id, "guardrails");
+        const provider = gscReturn ? "gsc" : "ga4";
+        void jsonRequest("/api/onboarding/" + provider + "/verify", { siteId: existing.id })
+          .then(() => setNotice(provider === "gsc" ? "Search Console is connected and verified." : "Google Analytics is connected and verified."))
+          .catch((error) => setError(error instanceof Error ? error.message : "Google connection could not be verified."));
+      }
       if (resumeStep === 5) {
         const saved = await jsonRequest(`/api/onboarding/baseline?siteId=${encodeURIComponent(existing.id)}`).catch(() => null);
         if (live && saved) setBaseline(saved as Baseline);
       }
     }).catch(() => {});
     return () => { live = false; };
-  }, [handoffUrl, gscReturn]);
+  }, [handoffUrl, gscReturn, ga4Return]);
 
   async function saveProgress(siteId: string, value: "connect" | "google" | "guardrails" | "baseline" | "complete") {
     await jsonRequest("/api/onboarding/progress", { siteId, step: value });
@@ -132,6 +139,16 @@ export function OnboardingWizard() {
       if (data.url) window.location.assign(data.url);
       else { await saveProgress(site.id, "guardrails"); setNotice(data.message ?? "Continue without Search Console."); setStep(3); }
     } catch (e) { setError(e instanceof Error ? e.message : "Could not start Search Console connection"); }
+    finally { setLoading(false); }
+  }
+
+  async function connectGa4() {
+    setLoading(true); setError(null);
+    try {
+      const data = await jsonRequest("/api/onboarding/ga4", {}) as { configured: boolean; url?: string; message?: string };
+      if (data.url) window.location.assign(data.url);
+      else setNotice(data.message ?? "You can connect Analytics later from site settings.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not start Google Analytics connection"); }
     finally { setLoading(false); }
   }
 
@@ -223,6 +240,7 @@ export function OnboardingWizard() {
       {step === 2 && <div className="mt-4 space-y-3 text-sm text-zinc-600">
         <p>Connect Search Console so weekly reports can measure clicks, impressions, and ranking changes. Rankra links it to your organization account.</p>
         <button type="button" disabled={loading} className="rounded-lg bg-zinc-900 px-4 py-2 text-white disabled:opacity-50" onClick={connectGoogle}>{loading ? "Preparing…" : "Connect Google Search Console"}</button>
+        <button type="button" disabled={loading} className="rounded-lg border px-4 py-2 disabled:opacity-50" onClick={connectGa4}>Connect Google Analytics 4 (optional)</button>
         <button type="button" className="ml-2 rounded-lg border px-4 py-2" onClick={() => void advanceTo(3, "guardrails")}>Continue without Google</button>
       </div>}
       {step === 3 && <div className="mt-4 space-y-3 text-sm">

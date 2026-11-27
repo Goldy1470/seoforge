@@ -8,6 +8,11 @@ import { runDailyMonitor } from "../../app/lib/agent/monitor";
 import { createSiteConnector } from "../../app/lib/tools/site/factory";
 import { createComposioGsc } from "../../app/lib/tools/google/composio";
 import { revertChange } from "../../app/lib/agent/act";
+import { deliverCriticalAlert } from "../../app/lib/email/deliver-critical-alert";
+import { weeklyReportAdmins } from "../../app/lib/email/recipients";
+import { createEnvMailer } from "../../app/lib/email/send";
+import { recordProductEvent } from "../../app/lib/analytics/product-events";
+import { alreadySentCriticalAlert } from "../../app/lib/email/critical-dedupe";
 
 export const dailySiteMonitor = schemaTask({
   id: "rankra-daily-site-monitor",
@@ -34,20 +39,44 @@ export const dailySiteMonitor = schemaTask({
     const changeLog = createChangeLog(db);
     const existingAlerts = await repositories.alerts.list(orgId, { siteId, limit: 250 });
     const today = new Date().toISOString().slice(0, 10);
-    const cutoff = Date.now() - 48 * 60 * 60 * 1000;
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     const autoReverted: string[] = [];
     for (const finding of findings) {
-      const alreadyAlerted = existingAlerts.some((alert) => alert.payload.code === finding.code && alert.payload.targetUrl === finding.targetUrl && alert.payload.day === today);
-      if (!alreadyAlerted) await repositories.alerts.insert(orgId, {
+      const previous = alreadySentCriticalAlert(existingAlerts, finding.code, finding.targetUrl, new Date())
+        ? existingAlerts.find((alert) => alert.payload.code === finding.code && alert.payload.targetUrl === finding.targetUrl && Date.parse(alert.created_at) >= cutoff)
+        : undefined;
+      const alert = previous ?? await repositories.alerts.insert(orgId, {
         site_id: siteId, severity: finding.severity, message: finding.message,
         payload: { code: finding.code, day: today, ...(finding.targetUrl ? { targetUrl: finding.targetUrl } : {}) },
       });
+      if (!previous && finding.severity === "critical") {
+        await deliverCriticalAlert({ orgId, siteId, alertId: alert.id, siteName: String(context.site.settings.site_name ?? new URL(context.site.url).hostname), message: finding.message }, {
+          db, mailer: createEnvMailer(), recipients: async (org) => (await weeklyReportAdmins(org)).map((member) => member.email),
+          appUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "https://rankra.ai",
+        });
+      }
       if (finding.severity !== "critical" || !finding.targetUrl) continue;
       const recent = changes.filter((row) => row.status === "applied" && row.target_url === finding.targetUrl && Date.parse(row.created_at) >= cutoff);
       for (const change of recent) {
         const result = await revertChange(createSiteConnector(context), changeLog, repositories.auditLog, change.id, orgId);
-        if (result.reverted) autoReverted.push(change.id);
+        if (result.reverted) {
+          autoReverted.push(change.id);
+          try { await recordProductEvent(db, { orgId, siteId, event: "change_undone", idempotencyKey: `auto-revert:${change.id}`, properties: { automatic: true } }); } catch { /* telemetry is best effort */ }
+        }
       }
+    }
+    for (const changeId of autoReverted) {
+      const change = changes.find((row) => row.id === changeId);
+      if (!change) continue;
+      const alreadyAlerted = existingAlerts.some((row) => row.payload.code === "auto_reverted" && row.payload.changeId === changeId && Date.parse(row.created_at) >= cutoff);
+      if (alreadyAlerted) continue;
+      const alert = await repositories.alerts.insert(orgId, { site_id: siteId, severity: "critical",
+        message: `Rankra restored the previous value on ${change.target_url} after a safety check detected a problem.`,
+        payload: { code: "auto_reverted", changeId, targetUrl: change.target_url, day: today } });
+      await deliverCriticalAlert({ orgId, siteId, alertId: alert.id, siteName: String(context.site.settings.site_name ?? new URL(context.site.url).hostname), message: alert.message }, {
+        db, mailer: createEnvMailer(), recipients: async (org) => (await weeklyReportAdmins(org)).map((member) => member.email),
+        appUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "https://rankra.ai",
+      });
     }
     return { findings, autoReverted, llmUsed: false };
   },

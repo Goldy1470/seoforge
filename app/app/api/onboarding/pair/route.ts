@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createServiceClient } from "@/lib/db/client";
 import { normalizeSiteUrl, pairingCodeHash, sameSiteOrigin } from "@/lib/onboarding/pairing";
+import { recordProductEvent } from "@/lib/analytics/product-events";
 
 const Body = z.object({ code: z.string().min(20).max(80), site_url: z.string().url().max(2048), public_key: z.string().min(100).max(12000) });
 export async function POST(req: Request) {
@@ -39,5 +40,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Could not activate connection" }, { status: 500 });
   }
   await db.from("sites").update({ status: "active" }).eq("id", pairing.site_id).eq("org_id", pairing.org_id);
+  try { await recordProductEvent(db, { orgId: pairing.org_id, siteId: pairing.site_id, event: "site_connected", idempotencyKey: `site-connected:${pairing.site_id}` }); } catch { /* analytics must not change the pairing result */ }
   return NextResponse.json({ site_id: pairing.site_id, site_url: normalizeSiteUrl(pairing.site_url), encrypted_secret: encryptedSecret.toString("base64") });
 }

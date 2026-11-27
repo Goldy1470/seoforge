@@ -62,6 +62,14 @@ After the runtime completion prompts: **Phase 14** — Bot log ingest.
 
 
 ## Round 2 — pilot readiness
-- [ ] Prompt 13 — local lint, tests, production build and jobs type-check pass; push and PR are pending explicit approval for external GitHub access.
+- [~] Prompt 13 — local lint, tests, production build, app and Trigger.dev type-checks pass. Push/PR remain gated on explicit approval for the GitHub remote.
 
 - [x] Prompt 14 — validated business profiles in settings and onboarding; planner context and important-page ranking use the saved profile.
+- [x] Prompt 15 — batched approvals, critical alert email bypass/dedupe, per-user preferences, feedback links, and delivery records are wired and covered by tests.
+- [~] Prompt 16 — official Anthropic hosted search is wired to manual and weekly checks with source URLs, per-question usage/costs, plan caps, and the required label. Confirm the chosen model/usage metadata in staging.
+- [~] Prompt 17 — authenticated GA4 OAuth verification, event selection, aligned windows, traffic classification, low-sample wording, and landing-page detail are added. GA4 property discovery is still manual; matured outcome rows do not yet carry per-page GA4 deltas.
+- [~] Prompt 18 — isolated staging setup, production-refusal checks, and the end-to-end org/pair/run/apply/revert/email smoke script are implemented and tested. The live run remains behind the explicit owner approval gate.
+- [~] Prompt 19 — stored previews, active-plan guarded writes, live before-value rechecks, checkout return, and per-change selection persistence are added. A full 375px sweep remains incomplete.
+- [~] Prompt 20 — first-party events, verified GSC connection instrumentation, page-level admin authorization, org-level pilot/A-B metrics, and report feedback are added. Zero-visitor math is tested; full page rendering still needs staging-backed coverage.
+
+Round 2 remaining external gates: Prompt 13 push/PR was rejected by automatic review because the broad completion request did not authorize transferring the repository. Do not retry without explicit approval for `https://github.com/Goldy1470/seoforge.git` and target `master`. Prompt 18 live staging smoke is fully prepared but requires explicit approval for staging API calls, a test email, and up to $1.00 estimated model usage.

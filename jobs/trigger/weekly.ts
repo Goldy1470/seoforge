@@ -5,7 +5,7 @@ import { createAgentRunStore } from "../../app/lib/agent/store";
 import { createAnthropicPlanner } from "../../app/lib/agent/llm";
 import { loadSiteContext } from "../../app/lib/agent/context";
 import { createSiteConnector } from "../../app/lib/tools/site/factory";
-import { createComposioGsc } from "../../app/lib/tools/google/composio";
+import { createComposioGsc, createComposioGa4 } from "../../app/lib/tools/google/composio";
 import { createTregDataProvider } from "../../app/lib/tools/data/treg-provider";
 import { createServiceClient } from "../../app/lib/db/client";
 import { createRepositories } from "../../app/lib/db/repos";
@@ -13,7 +13,8 @@ import { createChangeLog } from "../../app/lib/db/repos/changes";
 import { DEFAULT_LIMITS } from "../../app/lib/agent/limits";
 import { createAndSaveWeeklyReport } from "../../app/lib/email/report-data";
 import { deliverWeeklyReport } from "../../app/lib/email/deliver-weekly";
-import { weeklyReportRecipients } from "../../app/lib/email/recipients";
+import { weeklyReportAdmins } from "../../app/lib/email/recipients";
+import { getNotificationPreference } from "../../app/lib/email/preferences";
 import { createEnvMailer } from "../../app/lib/email/send";
 import type { WeeklyReportSnapshot } from "../../app/lib/email/weekly-report";
 import { armAppliedOutcomes, createSupabaseOutcomeStore } from "../../app/lib/core/outcomes/service";
@@ -23,6 +24,11 @@ import { loadBillingUsage } from "../../app/lib/billing/usage";
 import { checkSubscriptionActive } from "../../app/lib/tools/billing/check";
 import { logApplicationError } from "../../app/lib/observability/logger";
 import { randomUUID } from "node:crypto";
+import { runWeeklyCitationBatch, createSupabaseCitationStore } from "../../app/lib/citations";
+import { createAnthropicAnswerChecker } from "../../app/lib/citations/anthropic-answer";
+import { deliverApprovalBatch } from "../../app/lib/email/deliver-approvals";
+import { recordProductEvent } from "../../app/lib/analytics/product-events";
+import { formatGa4ConversionLine, readGa4Conversions } from "../../app/lib/report/ga4";
 
 const payloadSchema = z.object({
   orgId: z.string(),
@@ -30,6 +36,8 @@ const payloadSchema = z.object({
   dryRun: z.boolean().default(true),
   killSwitch: z.boolean().default(false),
   idempotencyKey: z.string().optional(),
+  llmTokenCap: z.number().int().min(1).max(DEFAULT_LIMITS.maxLlmTokens).optional(),
+  skipCitationChecks: z.boolean().optional(),
 });
 
 /** Weekly SEO agent — connector and observation data are loaded per site. */
@@ -87,6 +95,7 @@ export const weeklySiteRun = schemaTask({
       result = await runWeeklyCycle(effectivePayload, {
       store: createAgentRunStore(db),
       planner: createAnthropicPlanner(),
+      runLimits: { ...DEFAULT_LIMITS, maxLlmTokens: Math.min(DEFAULT_LIMITS.maxLlmTokens, payload.llmTokenCap ?? DEFAULT_LIMITS.maxLlmTokens) },
       ...(repositories ? { opportunityRepository: repositories.opportunities } : {}),
       ...(repositories ? { llmUsageRepository: repositories.llmUsage } : {}),
       pageSnapshots: {
@@ -138,13 +147,55 @@ export const weeklySiteRun = schemaTask({
       throw error;
     }
     if (repositories && db) {
+      try {
+        const completedChanges = await repositories.changes.list(payload.orgId, { siteId: payload.siteId, limit: 500 });
+        const thisRun = completedChanges.filter((change) => change.run_id === result.runId);
+        if (thisRun.some((change) => change.status === "preview" || change.status === "draft")) {
+          await recordProductEvent(db, { orgId: payload.orgId, siteId: payload.siteId, event: "first_preview_ready", idempotencyKey: `first-preview:${payload.orgId}` });
+        }
+        if (thisRun.some((change) => change.status === "applied")) {
+          await recordProductEvent(db, { orgId: payload.orgId, siteId: payload.siteId, event: "first_change_applied", idempotencyKey: `first-change-applied:${payload.orgId}` });
+        }
+      } catch (error) {
+        logApplicationError(error, { requestId: randomUUID(), orgId: payload.orgId, runId: result.runId, route: "trigger.weekly-site-run.product-events" });
+      }
+      try {
+        const runChanges = await repositories.changes.list(payload.orgId, { siteId: payload.siteId, limit: 500 });
+        const changeById = new Map(runChanges.filter((change) => change.run_id === result.runId).map((change) => [change.id, change]));
+        const pendingApprovals = (await repositories.approvals.list(payload.orgId, { siteId: payload.siteId, limit: 500 }))
+          .filter((approval) => approval.status === "pending" && approval.change_id && changeById.has(approval.change_id));
+        await deliverApprovalBatch({ orgId: payload.orgId, siteId: payload.siteId, runId: result.runId,
+          siteName: String(context.site.settings.site_name ?? context.site.settings.name ?? new URL(context.site.url).hostname),
+          drafts: pendingApprovals.flatMap((approval) => {
+            const change = approval.change_id ? changeById.get(approval.change_id) : undefined;
+            return change ? [{ approvalId: approval.id, title: `${change.field} on ${change.target_url}`, reason: change.reason ?? "Review this suggested update." }] : [];
+          }),
+        }, { db, mailer: createEnvMailer(), admins: () => weeklyReportAdmins(payload.orgId),
+          appUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "https://rankra.ai", signingSecret: process.env.EMAIL_ACTION_TOKEN_SECRET ?? "" });
+      } catch (error) {
+        logApplicationError(error, { requestId: randomUUID(), orgId: payload.orgId, runId: result.runId, route: "trigger.weekly-site-run.approval-email" });
+      }
       await armAppliedOutcomes(createSupabaseOutcomeStore(db));
+      let ga4Line = "GA4 isn't connected yet. Connect Google Analytics to see organic and AI referral conversions.";
+      const ga4PropertyId = String(context.site.settings.ga4_property_id ?? "");
+      const ga4Events = Array.isArray(context.site.settings.ga4_key_events) ? context.site.settings.ga4_key_events.filter((event): event is string => typeof event === "string") : [];
+      if (ga4PropertyId && process.env.COMPOSIO_API_KEY) {
+        try {
+          const summary = await readGa4Conversions({ analytics: createComposioGa4({ apiKey: process.env.COMPOSIO_API_KEY }), orgId: payload.orgId,
+            propertyId: ga4PropertyId, events: ga4Events });
+          ga4Line = formatGa4ConversionLine({ summary, connected: true });
+        } catch (error) {
+          ga4Line = "GA4 is configured, but its report could not be read this week. Check the connection and property access.";
+          logApplicationError(error, { requestId: randomUUID(), orgId: payload.orgId, runId: result.runId, route: "trigger.weekly-site-run.ga4" });
+        }
+      }
       const saved = await createAndSaveWeeklyReport({
         db,
         orgId: payload.orgId,
         siteId: payload.siteId,
         siteName: String(context.site.settings.site_name ?? context.site.settings.name ?? new URL(context.site.url).hostname),
         gscConnected: Boolean(gsc),
+        ga4Line,
         runId: result.runId,
       });
       const delivery = await deliverWeeklyReport(
@@ -152,7 +203,11 @@ export const weeklySiteRun = schemaTask({
         {
           reports: repositories.reports,
           mailer: createEnvMailer(),
-          recipients: (orgId) => weeklyReportRecipients(orgId),
+          recipients: async (orgId) => {
+            const admins = await weeklyReportAdmins(orgId);
+            const prefs = await Promise.all(admins.map(async (admin) => ({ admin, value: await getNotificationPreference(db, orgId, admin.userId) })));
+            return prefs.filter(({ value }) => value.weekly_report_enabled).map(({ admin }) => admin.email);
+          },
           appUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "https://rankra.ai",
         },
       );
@@ -160,6 +215,30 @@ export const weeklySiteRun = schemaTask({
         logApplicationError(new Error(`Weekly report email failed: ${delivery.reason}`), {
           requestId: payload.idempotencyKey ?? randomUUID(), orgId: payload.orgId, runId: result.runId, route: "trigger.weekly-site-run.email",
         });
+      }
+      if (process.env.ANTHROPIC_API_KEY && !payload.skipCitationChecks) {
+        try {
+          const apiAnswer = createAnthropicAnswerChecker({
+            onUsage: async (answerUsage) => {
+              const tokenCost = Math.max(0, answerUsage.costMicro - answerUsage.webSearchRequests * 10_000);
+              const { error: usageError } = await db.from("llm_usage").insert({ org_id: payload.orgId, site_id: payload.siteId,
+                model: "claude-haiku-5-5", input_tokens: answerUsage.inputTokens, output_tokens: answerUsage.outputTokens, cost_micro: tokenCost });
+              if (usageError) throw new Error("Could not record citation model usage");
+              const { error: costError } = await db.from("provider_costs").insert({ org_id: payload.orgId, site_id: payload.siteId,
+                provider: "anthropic", operation: "web_search_citation_check", cost_micro: answerUsage.webSearchRequests * 10_000,
+                meta: { model: "claude-haiku-5-5", webSearchRequests: answerUsage.webSearchRequests } });
+              if (costError) throw new Error("Could not record citation search cost");
+            },
+          });
+          await runWeeklyCitationBatch({
+            orgId: payload.orgId, siteId: payload.siteId, siteUrl: context.site.url, planId: context.plan.id,
+            checksThisMonth: usage.aiCitationChecksThisMonth, store: createSupabaseCitationStore(db, payload.orgId), maxQueries: 5,
+            deps: { apiAnswer, ...(data ? { data } : {}), ...(gsc ? { gsc } : {}),
+              trackedQuestions: context.businessProfile.tracked_questions, competitors: context.businessProfile.competitors },
+          });
+        } catch (error) {
+          logApplicationError(error, { requestId: randomUUID(), orgId: payload.orgId, runId: result.runId, route: "trigger.weekly-site-run.citations" });
+        }
       }
     }
     return result;
