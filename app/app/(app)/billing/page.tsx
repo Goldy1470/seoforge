@@ -14,12 +14,24 @@ async function BillingData({ searchParams }: { searchParams?: Promise<{ continue
   const query = await searchParams;
   const continuePreview = query?.continue === "preview";
   const { orgId } = await auth();
+  if (!orgId) return <section className="sheet p-5"><h1 className="text-2xl font-semibold">Choose an organization</h1><p className="mt-3 text-sm text-mute">Select an organization before viewing its plan or checkout options.</p></section>;
   const db = createServiceClient();
-  const [{ data: subscription }, seats] = orgId && db ? await Promise.all([
-    db.from("subscriptions").select("plan_id,status,current_period_end,cancel_at_period_end,external_id").eq("org_id", orgId).maybeSingle(),
-    organizationSeatCount(orgId),
-  ]) : [{ data: null }, 0] as const;
-  const usage = orgId && db ? await loadBillingUsage(db, orgId, { seats }) : null;
+  if (!db) return <section className="sheet p-5"><h1 className="text-2xl font-semibold">Billing is unavailable</h1><p className="mt-3 text-sm text-mute">Rankra could not load plan details. Refresh later; checkout is disabled until the current plan can be checked.</p></section>;
+  let subscription;
+  let seats: number;
+  let usage;
+  try {
+    const [subscriptionResult, seatCount] = await Promise.all([
+      db.from("subscriptions").select("plan_id,status,current_period_end,cancel_at_period_end,external_id").eq("org_id", orgId).maybeSingle(),
+      organizationSeatCount(orgId),
+    ]);
+    if (subscriptionResult.error) throw new Error("subscription read failed");
+    subscription = subscriptionResult.data;
+    seats = seatCount;
+    usage = await loadBillingUsage(db, orgId, { seats });
+  } catch {
+    return <section className="sheet p-5"><h1 className="text-2xl font-semibold">Billing details could not be loaded</h1><p className="mt-3 text-sm text-mute">Refresh this page later. Rankra will not start a plan change until it can verify your current subscription.</p></section>;
+  }
   const currentPlan = subscription ? planById(subscription.plan_id) : undefined;
   return <div className="space-y-8">
     <div><h1 className="text-2xl font-semibold">Billing</h1><p className="mt-2 text-zinc-600">Your plan controls site capacity, agent changes, and team size.</p></div>

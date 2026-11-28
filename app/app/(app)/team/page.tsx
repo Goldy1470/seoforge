@@ -11,12 +11,20 @@ async function TeamData() {
   if (!orgId) return <section><h1 className="text-2xl font-semibold">Team</h1><p className="mt-2 text-zinc-600">Select an organization to manage its team.</p></section>;
 
   const db = createServiceClient();
-  const [{ data: subscription }, seats] = db
-    ? await Promise.all([
-        db.from("subscriptions").select("plan_id").eq("org_id", orgId).maybeSingle(),
-        organizationSeatUsage(orgId),
-      ])
-    : [{ data: null }, { members: 0, pendingInvitations: 0 }] as const;
+  if (!db) return <section className="sheet p-5"><h1 className="text-2xl font-semibold">Team details are unavailable</h1><p className="mt-3 text-sm text-zinc-600">Rankra could not check your plan or seat usage. Refresh later; inviting teammates is disabled until the limit can be verified.</p></section>;
+  let subscription;
+  let seats;
+  try {
+    const [subscriptionResult, seatUsage] = await Promise.all([
+      db.from("subscriptions").select("plan_id").eq("org_id", orgId).maybeSingle(),
+      organizationSeatUsage(orgId),
+    ]);
+    if (subscriptionResult.error) throw new Error("subscription read failed");
+    subscription = subscriptionResult.data;
+    seats = seatUsage;
+  } catch {
+    return <section className="sheet p-5"><h1 className="text-2xl font-semibold">Team details could not be loaded</h1><p className="mt-3 text-sm text-zinc-600">Refresh this page later. Rankra will not invite anyone until it can verify your seat limit.</p></section>;
+  }
   const plan = planById(subscription?.plan_id ?? "starter");
   const seatLimit = plan?.limits.seats ?? 0;
   const committedSeats = seats.members + seats.pendingInvitations;

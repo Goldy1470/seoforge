@@ -21,6 +21,8 @@ export interface GoogleSearchConsole {
 export type Ga4ReportRow = Record<string, string | number>;
 
 export interface GoogleAnalytics {
+  listProperties(ctx: GoogleCallContext): Promise<{ propertyId: string; displayName: string }[]>;
+  listKeyEvents(propertyId: string, ctx: GoogleCallContext): Promise<string[]>;
   runReport(
     params: {
       propertyId: string;

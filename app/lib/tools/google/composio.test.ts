@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { createComposioGsc } from "./composio";
-import { COMPOSIO_GSC } from "./composio-actions";
+import { createComposioGa4, createComposioGsc } from "./composio";
+import { COMPOSIO_GA4, COMPOSIO_GSC } from "./composio-actions";
 import { createFakeGsc, createFakeGa4 } from "./fake";
 
 describe("composio GSC client", () => {
@@ -34,5 +34,23 @@ describe("fake google", () => {
       { orgId: "o" },
     );
     expect(rows[0].sessionSource).toContain("openai");
+  });
+});
+
+describe("composio GA4 discovery", () => {
+  it("lists account properties and configured key events for the org account", async () => {
+    const responses = [
+      new Response(JSON.stringify({ data: { accountSummaries: [{ propertySummaries: [
+        { property: "properties/12345", displayName: "Main site" }, { property: "properties/ua-legacy", displayName: "Legacy" },
+      ] }] } })),
+      new Response(JSON.stringify({ data: { keyEvents: [{ eventName: "generate_lead" }, { eventName: "purchase" }] } })),
+    ];
+    const fetch = vi.fn(async () => responses.shift()!);
+    const ga4 = createComposioGa4({ apiKey: "k", fetch: fetch as unknown as typeof globalThis.fetch });
+    await expect(ga4.listProperties({ orgId: "org_a" })).resolves.toEqual([{ propertyId: "12345", displayName: "Main site" }]);
+    await expect(ga4.listKeyEvents("12345", { orgId: "org_a" })).resolves.toEqual(["generate_lead", "purchase"]);
+    expect(fetch.mock.calls[0]?.[0]).toContain(COMPOSIO_GA4.listAccountSummaries);
+    expect(fetch.mock.calls[1]?.[0]).toContain(COMPOSIO_GA4.listKeyEvents);
+    expect(JSON.parse((fetch.mock.calls[1]?.[1] as RequestInit).body as string)).toEqual({ user_id: "org_a", arguments: { parent: "properties/12345", pageSize: 100 } });
   });
 });

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { getOwnerChanges } from "@/lib/owner-data";
+import { createServiceClient } from "@/lib/db/client";
 import { undoChangeAction } from "../actions";
 
 function valueText(value: unknown): string {
@@ -12,7 +13,11 @@ function valueText(value: unknown): string {
 async function ChangeHistory() {
   const session = await auth();
   if (!session.userId || !session.orgId) return <section className="sheet p-5">Choose an organization to view its change history.</section>;
-  const changes = await getOwnerChanges(session.orgId);
+  const db = createServiceClient();
+  if (!db) return <section className="sheet p-5"><h1 className="h-xl">Change history is unavailable</h1><p className="mt-3 text-sm text-mute">Rankra could not reach your saved changes. Refresh this page later.</p></section>;
+  let changes;
+  try { changes = await getOwnerChanges(session.orgId, db); }
+  catch { return <section className="sheet p-5"><h1 className="h-xl">Change history could not be loaded</h1><p className="mt-3 text-sm text-mute">Refresh this page later. Your applied changes remain recorded.</p></section>; }
   return <div className="space-y-6">
     <div><p className="eyebrow">A record of site activity</p><h1 className="h-xl mt-2">Change history</h1><p className="lead mt-3">See what changed, when it happened, and undo an applied update.</p></div>
     {changes.length ? <div className="space-y-3">{changes.map((change) => <article key={change.id} className="sheet min-w-0 p-5 sm:p-6">

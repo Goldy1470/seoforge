@@ -1,20 +1,21 @@
 import { NextResponse } from "next/server";
 import { requireOnboardingOrg } from "@/lib/onboarding/auth";
-import { createComposioGa4 } from "@/lib/tools/google/composio";
+import { verifiedGa4ForSite } from "@/lib/onboarding/ga4-api";
 
 export async function GET(req: Request) {
   const owner = await requireOnboardingOrg();
   if ("error" in owner) return NextResponse.json({ error: owner.error }, { status: owner.status });
-  const propertyId = new URL(req.url).searchParams.get("propertyId") ?? "";
-  if (!/^\d{4,20}$/.test(propertyId)) return NextResponse.json({ error: "Enter a valid GA4 property ID first." }, { status: 400 });
-  const apiKey = process.env.COMPOSIO_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "Google Analytics is not connected yet." }, { status: 409 });
-  const end = new Date(); end.setUTCDate(end.getUTCDate() - 1);
-  const start = new Date(end); start.setUTCDate(start.getUTCDate() - 27);
+  const params = new URL(req.url).searchParams;
+  const propertyId = params.get("propertyId") ?? "";
+  const siteId = params.get("siteId") ?? "";
+  if (!/^\d{4,20}$/.test(propertyId)) return NextResponse.json({ error: "Choose a GA4 property first." }, { status: 400 });
+  if (!/^[0-9a-f-]{36}$/i.test(siteId)) return NextResponse.json({ error: "Choose a connected site first." }, { status: 400 });
   try {
-    const rows = await createComposioGa4({ apiKey }).runReport({ propertyId, dateRanges: [{ startDate: start.toISOString().slice(0, 10), endDate: end.toISOString().slice(0, 10) }],
-      dimensions: ["eventName"], metrics: ["eventCount"] }, { orgId: owner.orgId });
-    const events = [...new Set(rows.map((row) => String(row.eventName ?? "")).filter((name) => /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(name)))].slice(0, 100);
+    const connection = await verifiedGa4ForSite(owner.orgId, siteId);
+    if ("error" in connection) return NextResponse.json({ error: connection.error }, { status: connection.status });
+    const properties = await connection.analytics.listProperties({ orgId: owner.orgId });
+    if (!properties.some((property) => property.propertyId === propertyId)) return NextResponse.json({ error: "That property is not available to this connected Analytics account." }, { status: 403 });
+    const events = await connection.analytics.listKeyEvents(propertyId, { orgId: owner.orgId });
     return NextResponse.json({ events });
   } catch {
     return NextResponse.json({ error: "Could not read events. Check the connected Google account and property access." }, { status: 502 });

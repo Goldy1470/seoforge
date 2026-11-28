@@ -9,6 +9,8 @@ export const COMPOSIO_GSC = {
 } as const;
 
 export const COMPOSIO_GA4 = {
+  listAccountSummaries: "GOOGLE_ANALYTICS_LIST_ACCOUNT_SUMMARIES",
+  listKeyEvents: "GOOGLE_ANALYTICS_LIST_KEY_EVENTS",
   runReport: "GOOGLE_ANALYTICS_RUN_REPORT",
   runRealtimeReport: "GOOGLE_ANALYTICS_RUN_REALTIME_REPORT",
   getMetadata: "GOOGLE_ANALYTICS_GET_METADATA",

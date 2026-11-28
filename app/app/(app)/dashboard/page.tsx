@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { getOwnerDashboard } from "@/lib/owner-data";
+import { createServiceClient } from "@/lib/db/client";
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <p className="mt-3 text-sm text-mute">{children}</p>;
@@ -10,7 +11,11 @@ function Empty({ children }: { children: React.ReactNode }) {
 async function DashboardData() {
   const session = await auth();
   if (!session.userId || !session.orgId) return <section className="sheet p-5">Choose an organization to view its site activity.</section>;
-  const data = await getOwnerDashboard(session.orgId);
+  const db = createServiceClient();
+  if (!db) return <section className="sheet p-5"><h1 className="h-xl">Your dashboard is unavailable</h1><p className="mt-3 text-sm text-mute">Rankra could not reach your site data. Refresh this page later.</p></section>;
+  let data;
+  try { data = await getOwnerDashboard(session.orgId, db); }
+  catch { return <section className="sheet p-5"><h1 className="h-xl">Your dashboard could not be loaded</h1><p className="mt-3 text-sm text-mute">Refresh this page later. Your saved site and change data remain intact.</p></section>; }
   const cards = [
     { label: "Site health", value: data.healthScore === null ? "—" : `${Math.round(data.healthScore)} / 100`, hint: data.latestRunAt ? `Last checked ${new Date(data.latestRunAt).toLocaleDateString()}` : "Run your first site check" },
     { label: "Applied this week", value: String(data.appliedThisWeek), hint: `${data.waitingThisWeek} waiting for your review` },
@@ -28,6 +33,7 @@ async function DashboardData() {
         </section>)}
       </div>
       {data.previewsThisWeek > 0 ? <section className="sheet flex flex-wrap items-center justify-between gap-3 p-5"><div><h2 className="font-semibold">Your preview is ready</h2><p className="mt-1 text-sm text-mute">Review each suggested change before deciding what to apply.</p></div><Link className="btn btn-ink" href="/preview">See proposed changes →</Link></section> : null}
+      {data.maturedOutcomes.length ? <section className="sheet p-5 sm:p-6"><h2 className="h-lg">After your changes</h2><p className="mt-1 text-sm text-mute">Search clicks and selected GA4 key events for the same landing page before and after each mature change. Movement is not proof Rankra caused it.</p><ul className="mt-4 space-y-3">{data.maturedOutcomes.map((line) => <li key={line} className="border-t border-line pt-3 text-sm text-ink-2">{line}</li>)}</ul></section> : null}
       <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
         <section className="sheet p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="h-lg">Recent changes</h2><Link className="link text-sm" href="/changes">View history</Link></div>

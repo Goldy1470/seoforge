@@ -7,7 +7,10 @@ async function ReportList() {
   const session = await auth();
   if (!session.userId || !session.orgId) return <section className="sheet p-5">Choose an organization to view reports.</section>;
   const db = createServiceClient();
-  const reports = db ? await createRepositories(db).reports.list(session.orgId, { limit: 50 }) : [];
+  if (!db) return <section className="sheet p-5"><h1 className="h-xl">Reports are unavailable</h1><p className="mt-3 text-sm text-mute">Rankra could not reach your report history. Refresh this page later.</p></section>;
+  let reports;
+  try { reports = await createRepositories(db).reports.list(session.orgId, { limit: 50 }); }
+  catch { return <section className="sheet p-5"><h1 className="h-xl">Reports could not be loaded</h1><p className="mt-3 text-sm text-mute">Refresh the page later. Completed site runs and saved reports are retained.</p></section>; }
   const ordered = [...reports].sort((a, b) => b.created_at.localeCompare(a.created_at));
   return <div className="space-y-4">
     <div><p className="eyebrow">Your site history</p><h1 className="h-xl mt-2">Reports</h1><p className="lead mt-3">Weekly changes, completed measurements, approvals, and alerts.</p></div>

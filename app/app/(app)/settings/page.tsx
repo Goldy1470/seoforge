@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { getOwnerSites } from "@/lib/owner-data";
+import { createServiceClient } from "@/lib/db/client";
 import { runSiteNowAction, saveSiteSettingsAction } from "../actions";
 import { Ga4EventPicker } from "@/components/ga4-event-picker";
 
@@ -11,7 +12,11 @@ function lines(value: unknown): string {
 async function SettingsData() {
   const session = await auth();
   if (!session.userId || !session.orgId) return <section className="sheet p-5">Choose an organization to manage its site settings.</section>;
-  const sites = await getOwnerSites(session.orgId);
+  const db = createServiceClient();
+  if (!db) return <section className="sheet p-5"><h1 className="h-lg">Settings are unavailable</h1><p className="mt-3 text-sm text-mute">Rankra could not load your site settings. Refresh this page later; saved guardrails remain in effect.</p></section>;
+  let sites;
+  try { sites = await getOwnerSites(session.orgId, db); }
+  catch { return <section className="sheet p-5"><h1 className="h-lg">Your sites could not be loaded</h1><p className="mt-3 text-sm text-mute">Refresh this page later. Your current guardrails will keep applying.</p></section>; }
   const site = sites.find((item) => item.status === "active") ?? sites[0];
   if (!site) return <section className="sheet p-6"><h1 className="h-lg">Connect a site first</h1><p className="mt-3 text-sm text-mute">Site controls become available after onboarding.</p></section>;
   const settings = site.settings ?? {};
@@ -43,8 +48,8 @@ async function SettingsData() {
         </div>
       </section>
       <section className="space-y-4 border-t border-line pt-5" aria-labelledby="ga4-title">
-        <div><p className="eyebrow">Measure useful outcomes</p><h2 id="ga4-title" className="h-lg mt-1">Google Analytics 4</h2><p className="mt-2 text-sm text-mute">Connect GA4 during onboarding, then enter its property ID and up to three key event names. Reports compare aligned periods and hide small samples.</p></div>
-        <Ga4EventPicker propertyId={String(settings.ga4_property_id ?? "")} selected={lines(settings.ga4_key_events).split("\n").filter(Boolean)} />
+        <div><p className="eyebrow">Measure useful outcomes</p><h2 id="ga4-title" className="h-lg mt-1">Google Analytics 4</h2><p className="mt-2 text-sm text-mute">Connect GA4, load the properties available to that Google account, then choose up to three configured key events. Reports compare aligned periods and hide small samples.</p></div>
+        <Ga4EventPicker siteId={site.id} propertyId={String(settings.ga4_property_id ?? "")} selected={lines(settings.ga4_key_events).split("\n").filter(Boolean)} />
       </section>
       <div><label className="eyebrow" htmlFor="weeklyChangeCap">Weekly change limit</label><input id="weeklyChangeCap" name="weeklyChangeCap" type="number" min={0} max={500} defaultValue={cap} className="field mt-2 max-w-40" /><p className="mt-2 text-xs text-mute">The plan limit is enforced when you save.</p></div>
       <div className="space-y-3 border-t border-line pt-5">

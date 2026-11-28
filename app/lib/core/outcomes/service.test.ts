@@ -28,4 +28,31 @@ describe("outcome service", () => {
     expect(db.record).toHaveBeenCalledWith(expect.objectContaining({ verdict: "not_measurable" }));
     expect(await measureDueOutcomes(store({ due: vi.fn().mockResolvedValue([{ ...row, verdict: "not_measurable" }]) }), gsc)).toBe(0);
   });
+  it("measures configured GA4 key events on the same page and before/after windows", async () => {
+    const row = { ...outcomeWindowFor(change), before_value: 8, after_value: 12, verdict: null };
+    const db = store({ due: vi.fn().mockResolvedValue([row]) });
+    const ga4 = { aggregateLandingPageEvents: vi.fn().mockResolvedValueOnce({ generate_lead: 1 }).mockResolvedValueOnce({ generate_lead: 3 }) };
+    await measureDueOutcomes(db, { aggregatePageClicks: vi.fn().mockResolvedValue(10) }, new Date("2026-01-22T00:00:00Z"), {
+      reader: ga4, configFor: vi.fn().mockResolvedValue({ propertyId: "12345", events: ["generate_lead"] }),
+    }, change.site_id);
+    expect(db.due).toHaveBeenCalledWith("2026-01-22T00:00:00.000Z", change.site_id);
+    expect(ga4.aggregateLandingPageEvents).toHaveBeenNthCalledWith(1, expect.objectContaining({ page: change.target_url, startDate: row.before_start, endDate: row.before_end }));
+    expect(ga4.aggregateLandingPageEvents).toHaveBeenNthCalledWith(2, expect.objectContaining({ page: change.target_url, startDate: row.after_start, endDate: row.after_end }));
+    expect(db.record).toHaveBeenCalledWith(expect.objectContaining({ ga4_before_values: { generate_lead: 1 }, ga4_after_values: { generate_lead: 3 }, ga4_event_names: ["generate_lead"] }));
+  });
+  it("caps due measurements per invocation and leaves the remaining rows for the next run", async () => {
+    const rows = [0, 1, 2].map((n) => ({ ...outcomeWindowFor({ ...change, id: `c${n}` }), before_value: null, after_value: null, verdict: null }));
+    const db = store({ due: vi.fn().mockResolvedValue(rows) });
+    expect(await measureDueOutcomes(db, { aggregatePageClicks: vi.fn().mockResolvedValue(null) }, new Date("2026-01-22T00:00:00Z"), undefined, change.site_id, 2)).toBe(2);
+    expect(db.record).toHaveBeenCalledTimes(2);
+  });
+  it("records the GSC outcome when the optional GA4 provider is unavailable without writing fake zeroes", async () => {
+    const row = { ...outcomeWindowFor(change), before_value: null, after_value: null, verdict: null };
+    const db = store({ due: vi.fn().mockResolvedValue([row]) });
+    await measureDueOutcomes(db, { aggregatePageClicks: vi.fn().mockResolvedValue(7) }, new Date("2026-01-22T00:00:00Z"), {
+      reader: { aggregateLandingPageEvents: vi.fn().mockRejectedValue(new Error("grant expired")) },
+      configFor: vi.fn().mockResolvedValue({ propertyId: "12345", events: ["generate_lead"] }),
+    });
+    expect(db.record).toHaveBeenCalledWith(expect.objectContaining({ before_value: 7, after_value: 7, ga4_before_values: null, ga4_after_values: null }));
+  });
 });

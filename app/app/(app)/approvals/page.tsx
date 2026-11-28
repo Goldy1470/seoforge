@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { getApprovalInbox } from "@/lib/owner-data";
+import { createServiceClient } from "@/lib/db/client";
 import { approveChangeAction, editAndApproveChangeAction, rejectChangeAction } from "../actions";
 
 function showValue(value: unknown): string {
@@ -12,7 +13,11 @@ function showValue(value: unknown): string {
 async function ApprovalsData() {
   const session = await auth();
   if (!session.userId || !session.orgId) return <section className="sheet p-5">Choose an organization to review site changes.</section>;
-  const items = await getApprovalInbox(session.orgId);
+  const db = createServiceClient();
+  if (!db) return <section className="sheet p-5"><h1 className="h-xl">Approvals are unavailable</h1><p className="mt-3 text-sm text-mute">Rankra could not load pending decisions. Refresh later; no approval decision has been changed.</p></section>;
+  let items;
+  try { items = await getApprovalInbox(session.orgId, db); }
+  catch { return <section className="sheet p-5"><h1 className="h-xl">Approvals could not be loaded</h1><p className="mt-3 text-sm text-mute">Refresh this page later. Pending changes will remain paused until you review them.</p></section>; }
   return <div className="space-y-6">
     <div><p className="eyebrow">Owner review</p><h1 className="h-xl mt-2">Approvals</h1><p className="lead mt-3">Review each suggested change before it reaches your site.</p></div>
     {items.length ? <div className="space-y-4">{items.map(({ approval, change }) => change ? <section key={approval.id} className="sheet min-w-0 p-5 sm:p-6">

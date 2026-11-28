@@ -28,7 +28,7 @@ import { runWeeklyCitationBatch, createSupabaseCitationStore } from "../../app/l
 import { createAnthropicAnswerChecker } from "../../app/lib/citations/anthropic-answer";
 import { deliverApprovalBatch } from "../../app/lib/email/deliver-approvals";
 import { recordProductEvent } from "../../app/lib/analytics/product-events";
-import { formatGa4ConversionLine, readGa4Conversions } from "../../app/lib/report/ga4";
+import { formatGa4ConversionLine, formatGa4OutcomeLines, readGa4Conversions } from "../../app/lib/report/ga4";
 
 const payloadSchema = z.object({
   orgId: z.string(),
@@ -187,6 +187,32 @@ export const weeklySiteRun = schemaTask({
         } catch (error) {
           ga4Line = "GA4 is configured, but its report could not be read this week. Check the connection and property access.";
           logApplicationError(error, { requestId: randomUUID(), orgId: payload.orgId, runId: result.runId, route: "trigger.weekly-site-run.ga4" });
+        }
+      }
+      if (ga4PropertyId) {
+        try {
+          const since = new Date(Date.now() - 28 * 24 * 60 * 60_000).toISOString();
+          const { data: matured, error: outcomeError } = await db.from("outcomes")
+            .select("change_id,before_value,after_value,ga4_before_values,ga4_after_values,ga4_event_names")
+            .eq("org_id", payload.orgId).eq("site_id", payload.siteId).not("verdict", "is", null).gte("measured_at", since)
+            .order("measured_at", { ascending: false }).limit(20);
+          if (outcomeError) throw new Error(outcomeError.message);
+          const changeIds = (matured ?? []).map((row) => row.change_id).filter((id): id is string => Boolean(id));
+          if (changeIds.length) {
+            const { data: changes, error: changeError } = await db.from("site_changes").select("id,target_url,field").eq("org_id", payload.orgId).in("id", changeIds);
+            if (changeError) throw new Error(changeError.message);
+            const changeById = new Map((changes ?? []).map((change) => [change.id, change]));
+            const lines = formatGa4OutcomeLines({ outcomes: (matured ?? []).flatMap((row) => {
+              const change = changeById.get(row.change_id ?? "");
+              if (!change || !Array.isArray(row.ga4_event_names) || row.ga4_event_names.length === 0) return [];
+              return [{ targetUrl: change.target_url, field: change.field, beforeClicks: row.before_value === null ? null : Number(row.before_value),
+                afterClicks: row.after_value === null ? null : Number(row.after_value), events: row.ga4_event_names,
+                beforeEvents: row.ga4_before_values as Record<string, number> | null, afterEvents: row.ga4_after_values as Record<string, number> | null }];
+            }).slice(0, 5) });
+            if (lines.length) ga4Line = `${ga4Line} ${lines.join(" ")}`;
+          }
+        } catch (error) {
+          logApplicationError(error, { requestId: randomUUID(), orgId: payload.orgId, runId: result.runId, route: "trigger.weekly-site-run.ga4-outcomes" });
         }
       }
       const saved = await createAndSaveWeeklyReport({

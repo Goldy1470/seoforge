@@ -13,6 +13,8 @@ export function createFakeGsc(): GoogleSearchConsole {
 
 export function createFakeGa4(): GoogleAnalytics {
   return {
+    listProperties: async () => [{ propertyId: "12345", displayName: "Example property" }],
+    listKeyEvents: async () => ["generate_lead", "purchase"],
     runReport: async () => [{ sessionSource: "chat.openai.com", sessions: 3 }],
     getMetadata: async () => ({ dimensions: [], metrics: [] }),
   };

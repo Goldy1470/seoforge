@@ -81,6 +81,26 @@ export function createComposioGsc(deps: ComposioDeps): GoogleSearchConsole {
 
 export function createComposioGa4(deps: ComposioDeps): GoogleAnalytics {
   return {
+    async listProperties(ctx) {
+      type PropertySummary = { property?: string; displayName?: string; display_name?: string };
+      type AccountSummary = { propertySummaries?: PropertySummary[]; property_summaries?: PropertySummary[] };
+      const data = await executeTool<{ accountSummaries?: AccountSummary[]; account_summaries?: AccountSummary[] }>(deps, {
+        action: COMPOSIO_GA4.listAccountSummaries, parameters: {}, userId: ctx.orgId,
+      });
+      const summaries = data?.accountSummaries ?? data?.account_summaries ?? [];
+      return summaries.flatMap((account) => (account.propertySummaries ?? account.property_summaries ?? []).flatMap((property) => {
+        const propertyId = property.property?.match(/^properties\/(\d{4,20})$/)?.[1];
+        const displayName = property.displayName ?? property.display_name;
+        return propertyId && displayName ? [{ propertyId, displayName }] : [];
+      }));
+    },
+    async listKeyEvents(propertyId, ctx) {
+      const data = await executeTool<{ keyEvents?: { eventName?: string; event_name?: string }[]; key_events?: { eventName?: string; event_name?: string }[] }>(deps, {
+        action: COMPOSIO_GA4.listKeyEvents, parameters: { parent: `properties/${propertyId}`, pageSize: 100 }, userId: ctx.orgId,
+      });
+      return (data?.keyEvents ?? data?.key_events ?? []).map((event) => event.eventName ?? event.event_name ?? "")
+        .filter((name) => /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(name));
+    },
     async runReport(params, ctx) {
       const data = await executeTool<{ rows?: { dimensionValues?: { value: string }[]; metricValues?: { value: string }[] }[] }>(
         deps,
