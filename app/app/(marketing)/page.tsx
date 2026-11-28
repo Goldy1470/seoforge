@@ -124,8 +124,8 @@ export default function HomePage() {
 
       {/* Hero */}
       <section className="hero-grid">
-      <div className="wrap grid items-center gap-14 pb-20 pt-14 sm:pt-20 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12 lg:pb-28">
-        <div>
+      <div className="wrap grid min-w-0 items-center gap-14 pb-20 pt-14 sm:pt-20 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12 lg:pb-28">
+        <div className="min-w-0">
           <p className="eyebrow rise">AI SEO agent · works every week · asks first</p>
           <h1 className="display rise mt-6" style={{ "--i": 1 } as React.CSSProperties}>
             SEO that gets <span className="mark">done</span>, not reported.
@@ -139,7 +139,7 @@ export default function HomePage() {
             <p className="text-sm text-mute">Free audit. No account, no card.</p>
           </div>
         </div>
-        <div className="lg:pl-4">
+        <div className="min-w-0 lg:pl-4">
           <WorkLog />
         </div>
       </div>

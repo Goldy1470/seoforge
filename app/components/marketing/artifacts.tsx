@@ -22,8 +22,8 @@ export function WorkLog() {
   return (
     <figure className="sheet sheet-shadow relative overflow-hidden" aria-label="Example of Rankra's weekly change log">
       <span className="working-bar" aria-hidden="true" />
-      <figcaption className="flex items-center justify-between gap-3 border-b border-line bg-paper-deep/60 px-5 py-3">
-        <span className="flex items-center gap-2.5">
+      <figcaption className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line bg-paper-deep/60 px-5 py-3">
+        <span className="flex min-w-0 items-center gap-2.5">
           <span className="live-dot" aria-hidden="true" />
           <span className="mono text-ink-2">juniperbakery.example</span>
         </span>
@@ -82,7 +82,7 @@ export function WorkLog() {
         </Row>
       </ol>
 
-      <div className="flex items-center justify-between gap-3 border-t border-line bg-paper-deep/60 px-5 py-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line bg-paper-deep/60 px-5 py-3">
         <span className="mono text-mute">3 of 10 weekly changes used</span>
         <span className="mono text-ink-2 underline decoration-line underline-offset-4">Undo any change</span>
       </div>
