@@ -7,6 +7,7 @@ import gzip
 import json
 import sys
 import tempfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -250,6 +251,12 @@ def _gzip_file(parts) -> str:
 
 def test_cli_round_trip(capsys, monkeypatch, offline_verifier):
     monkeypatch.setenv("SEOFORGE_PUBLIC_SERVER_URL", "https://api.example.com")
+    monkeypatch.setattr(
+        bot_ingest,
+        "_now_epoch_ms",
+        lambda: datetime.now(timezone.utc).timestamp() * 1000,
+    )
+    recent_start = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(days=6)
 
     run_cli("bot-connections")
     assert json.loads(capsys.readouterr().out)["usage"]["stored"] == 0
@@ -262,7 +269,10 @@ def test_cli_round_trip(capsys, monkeypatch, offline_verifier):
     assert created["connection"]["domains"] == ["acme.example"]
 
     # a Logpush file read straight off disk (in any timestamp format)
-    path = _gzip_file([_logpush_line(), _logpush_line(EdgeStartTimestamp=1792400000)])
+    path = _gzip_file([
+        _logpush_line(EdgeStartTimestamp=recent_start.isoformat().replace("+00:00", "Z")),
+        _logpush_line(EdgeStartTimestamp=int((recent_start + timedelta(minutes=10)).timestamp())),
+    ])
     run_cli("bot-ingest-file", path, "--secret", secret)
     result = json.loads(capsys.readouterr().out)
     assert result["stored"] == 2 and result["records"] == 2
