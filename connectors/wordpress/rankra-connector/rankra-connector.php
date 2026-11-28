@@ -23,7 +23,7 @@ require_once RANKRA_CONNECTOR_PATH . 'includes/Signing.php';
 require_once RANKRA_CONNECTOR_PATH . 'includes/Allowlist.php';
 require_once RANKRA_CONNECTOR_PATH . 'includes/BuilderDetect.php';
 require_once RANKRA_CONNECTOR_PATH . 'includes/Journal.php';
-require_once RANKRA_CONNECTOR_PATH . 'includes/Adapters/AdapterInterface.php';
+require_once RANKRA_CONNECTOR_PATH . 'includes/Adapters/SeoAdapterInterface.php';
 require_once RANKRA_CONNECTOR_PATH . 'includes/Adapters/YoastAdapter.php';
 require_once RANKRA_CONNECTOR_PATH . 'includes/Adapters/RankMathAdapter.php';
 require_once RANKRA_CONNECTOR_PATH . 'includes/Adapters/AllInOneAdapter.php';

@@ -19,5 +19,10 @@
     "psr-4": {
       "Rankra\\Tests\\": "tests/"
     }
+  },
+  "config": {
+    "platform": {
+      "php": "8.2"
+    }
   }
 }

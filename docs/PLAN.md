@@ -62,7 +62,7 @@ After the runtime completion prompts: **Phase 14** — Bot log ingest.
 
 
 ## Round 2 — pilot readiness
-- [~] Prompt 13 — local lint, tests, production build, app and Trigger.dev type-checks pass. Push/PR remain gated on explicit approval for the GitHub remote.
+- [~] Prompt 13 — local app, Trigger.dev, Python, connector, and WordPress PHPUnit checks pass; app lint enforces zero warnings and production build passes. The WordPress PHPUnit invocation and Composer PHP 8.2 platform lock now match CI. Push/PR and GitHub Actions verification remain pending explicit transfer approval.
 
 - [x] Prompt 14 — validated business profiles in settings and onboarding; planner context and important-page ranking use the saved profile.
 - [x] Prompt 15 — batched approvals, critical alert email bypass/dedupe, per-user preferences, feedback links, and delivery records are wired and covered by tests.

@@ -74,7 +74,7 @@ jobs:
           php-version: "8.2"
           coverage: none
       - run: composer install --no-interaction
-      - run: vendor/bin/phpunit -q
+      - run: vendor/bin/phpunit
   shopify-vitest:
     runs-on: ubuntu-latest
     defaults:
