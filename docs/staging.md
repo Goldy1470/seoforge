@@ -15,14 +15,29 @@ This smoke exercises one isolated Rankra weekly run against test infrastructure.
 
 Set these variables from a staging-only secret source: `STAGING_APP_URL`, `STAGING_SUPABASE_URL`, `STAGING_SUPABASE_SERVICE_ROLE_KEY`, `STAGING_WORDPRESS_URL`, `STAGING_ANTHROPIC_API_KEY`, `STAGING_SPEND_CAP_USD` (maximum `$1.00`), `STAGING_TRIGGER_ENV=staging`, `STAGING_TRIGGER_SECRET_KEY`, `STAGING_TRIGGER_PROJECT_REF`, `STAGING_RESEND_API_KEY`, `STAGING_RESEND_FROM`, `STAGING_TEST_INBOX`, `STAGING_CLERK_SECRET_KEY`, `STAGING_CLERK_ADMIN_USER_ID`, and `STAGING_DODO_MODE=test`.
 
-The live procedure requires both `STAGING_SMOKE_APPROVED=true` and the `--run-live` argument. The configuration-only check needs no approval flag and makes no external calls:
+The live procedure requires both `STAGING_SMOKE_APPROVED=true` and the `--run-live` argument. The configuration-only check needs no approval flag and makes no external calls. To run it without loading any real credentials, set syntactically valid dummy values in the current PowerShell session:
 
 ```powershell
 cd app
+$env:STAGING_APP_URL = "https://rankra-preview.example.test"
+$env:STAGING_SUPABASE_URL = "https://rankra-stage.supabase.co"
+$env:STAGING_WORDPRESS_URL = "https://rankra-wp-stage.example.test"
+$env:STAGING_ANTHROPIC_API_KEY = "sk-ant-stage-dummy"
+$env:STAGING_SPEND_CAP_USD = "1"
+$env:STAGING_TRIGGER_ENV = "staging"
+$env:STAGING_SUPABASE_SERVICE_ROLE_KEY = "stage-dummy-role-key"
+$env:STAGING_CLERK_SECRET_KEY = "sk_test_stage-dummy"
+$env:STAGING_CLERK_ADMIN_USER_ID = "user_stage_dummy"
+$env:STAGING_TRIGGER_SECRET_KEY = "tr_dev_stage-dummy"
+$env:STAGING_TRIGGER_PROJECT_REF = "proj_stage_dummy"
+$env:STAGING_RESEND_API_KEY = "re_stage-dummy"
+$env:STAGING_RESEND_FROM = "Rankra Stage <smoke@stage-mail.example.test>"
+$env:STAGING_TEST_INBOX = "qa@example.test"
+$env:STAGING_DODO_MODE = "test"
 npm run staging:smoke -- --check-only
 ```
 
-Expected output: `Staging configuration is isolated. Maximum model spend: $1.00.` The configuration check uses dummy inputs only and makes no external requests. Production-looking URLs/credentials, non-HTTPS targets, invalid inbox/sender values, and spend caps over `$1.00` are rejected.
+Expected output: `Staging configuration is isolated. Maximum model spend: $1.00.` The configuration check validates only the supplied values; it does not call providers. Production-looking URLs/credentials, non-HTTPS targets, invalid inbox/sender values, and spend caps over `$1.00` are rejected.
 
 ## Live smoke (approval required)
 
