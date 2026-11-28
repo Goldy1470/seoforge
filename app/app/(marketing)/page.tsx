@@ -124,7 +124,7 @@ export default function HomePage() {
 
       {/* Hero */}
       <section className="hero-grid">
-      <div className="wrap grid min-w-0 items-center gap-14 pb-20 pt-14 sm:pt-20 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12 lg:pb-28">
+      <div className="wrap grid grid-cols-1 min-w-0 items-center gap-14 pb-20 pt-14 sm:pt-20 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12 lg:pb-28">
         <div className="min-w-0">
           <p className="eyebrow rise">AI SEO agent · works every week · asks first</p>
           <h1 className="display rise mt-6" style={{ "--i": 1 } as React.CSSProperties}>
