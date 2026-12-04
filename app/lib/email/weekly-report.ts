@@ -1,3 +1,5 @@
+import { describeChange, describeStatus } from "./describe-change";
+
 export type WeeklyReportInput = {
   siteName: string;
   changes: { field: string; targetUrl: string; status: string }[];
@@ -12,7 +14,7 @@ export type WeeklyReportSnapshot = { title: string; text: string; html: string; 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export function buildWeeklyReportSnapshot(input: WeeklyReportInput, now = new Date()): WeeklyReportSnapshot {
-  const changed = input.changes.length ? input.changes.map((c) => `• ${c.field} on ${c.targetUrl} (${c.status})`) : ["• No site changes this week."];
+  const changed = input.changes.length ? input.changes.map((c) => `• ${describeChange(c.field, c.targetUrl)} (${describeStatus(c.status)})`) : ["• No site changes this week."];
   const moved = !input.gscConnected ? ["• Search Console is not connected, so page movement could not be measured."]
     : input.matured.length ? input.matured.map((m) => `• ${m.metric}: ${m.verdict}${m.targetUrl ? ` on ${m.targetUrl}` : ""} (movement, not proof Rankra caused it).`)
       : ["• No measurements have completed their reporting window yet."];

@@ -14,6 +14,9 @@ import { createEnvMailer } from "../../app/lib/email/send";
 import { recordProductEvent } from "../../app/lib/analytics/product-events";
 import { alreadySentCriticalAlert } from "../../app/lib/email/critical-dedupe";
 
+const ALERT_DEDUPE_MS = 24 * 60 * 60 * 1000;
+const AUTO_REVERT_WINDOW_MS = 48 * 60 * 60 * 1000;
+
 export const dailySiteMonitor = schemaTask({
   id: "rankra-daily-site-monitor",
   schema: z.object({ orgId: z.string(), siteId: z.string() }),
@@ -39,7 +42,9 @@ export const dailySiteMonitor = schemaTask({
     const changeLog = createChangeLog(db);
     const existingAlerts = await repositories.alerts.list(orgId, { siteId, limit: 250 });
     const today = new Date().toISOString().slice(0, 10);
-    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    // Alerts are emailed at most once per 24h per issue; changes stay eligible for automatic undo for 48h.
+    const cutoff = Date.now() - ALERT_DEDUPE_MS;
+    const revertCutoff = Date.now() - AUTO_REVERT_WINDOW_MS;
     const autoReverted: string[] = [];
     for (const finding of findings) {
       const previous = alreadySentCriticalAlert(existingAlerts, finding.code, finding.targetUrl, new Date())
@@ -56,7 +61,7 @@ export const dailySiteMonitor = schemaTask({
         });
       }
       if (finding.severity !== "critical" || !finding.targetUrl) continue;
-      const recent = changes.filter((row) => row.status === "applied" && row.target_url === finding.targetUrl && Date.parse(row.created_at) >= cutoff);
+      const recent = changes.filter((row) => row.status === "applied" && row.target_url === finding.targetUrl && Date.parse(row.created_at) >= revertCutoff);
       for (const change of recent) {
         const result = await revertChange(createSiteConnector(context), changeLog, repositories.auditLog, change.id, orgId);
         if (result.reverted) {

@@ -27,6 +27,8 @@ import { randomUUID } from "node:crypto";
 import { runWeeklyCitationBatch, createSupabaseCitationStore } from "../../app/lib/citations";
 import { createAnthropicAnswerChecker } from "../../app/lib/citations/anthropic-answer";
 import { deliverApprovalBatch } from "../../app/lib/email/deliver-approvals";
+import { describeChange } from "../../app/lib/email/describe-change";
+import { citationChecksAllowed } from "../../app/lib/citations/eligibility";
 import { recordProductEvent } from "../../app/lib/analytics/product-events";
 import { formatGa4ConversionLine, formatGa4OutcomeLines, readGa4Conversions } from "../../app/lib/report/ga4";
 
@@ -168,7 +170,7 @@ export const weeklySiteRun = schemaTask({
           siteName: String(context.site.settings.site_name ?? context.site.settings.name ?? new URL(context.site.url).hostname),
           drafts: pendingApprovals.flatMap((approval) => {
             const change = approval.change_id ? changeById.get(approval.change_id) : undefined;
-            return change ? [{ approvalId: approval.id, title: `${change.field} on ${change.target_url}`, reason: change.reason ?? "Review this suggested update." }] : [];
+            return change ? [{ approvalId: approval.id, title: describeChange(change.field, change.target_url), reason: change.reason ?? "Review this suggested update." }] : [];
           }),
         }, { db, mailer: createEnvMailer(), admins: () => weeklyReportAdmins(payload.orgId),
           appUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "https://rankra.ai", signingSecret: process.env.EMAIL_ACTION_TOKEN_SECRET ?? "" });
@@ -242,9 +244,15 @@ export const weeklySiteRun = schemaTask({
           requestId: payload.idempotencyKey ?? randomUUID(), orgId: payload.orgId, runId: result.runId, route: "trigger.weekly-site-run.email",
         });
       }
-      if (process.env.ANTHROPIC_API_KEY && !payload.skipCitationChecks) {
+      const citationGate = citationChecksAllowed({
+        subscriptionStatus: subscription.status,
+        skipRequested: payload.skipCitationChecks === true,
+        hasAnswerModel: Boolean(process.env.ANTHROPIC_API_KEY),
+        hasOverviewData: Boolean(data),
+      });
+      if (citationGate.allowed) {
         try {
-          const apiAnswer = createAnthropicAnswerChecker({
+          const apiAnswer = !process.env.ANTHROPIC_API_KEY ? undefined : createAnthropicAnswerChecker({
             onUsage: async (answerUsage) => {
               const tokenCost = Math.max(0, answerUsage.costMicro - answerUsage.webSearchRequests * 10_000);
               const { error: usageError } = await db.from("llm_usage").insert({ org_id: payload.orgId, site_id: payload.siteId,
@@ -259,7 +267,7 @@ export const weeklySiteRun = schemaTask({
           await runWeeklyCitationBatch({
             orgId: payload.orgId, siteId: payload.siteId, siteUrl: context.site.url, planId: context.plan.id,
             checksThisMonth: usage.aiCitationChecksThisMonth, store: createSupabaseCitationStore(db, payload.orgId), maxQueries: 5,
-            deps: { apiAnswer, ...(data ? { data } : {}), ...(gsc ? { gsc } : {}),
+            deps: { ...(apiAnswer ? { apiAnswer } : {}), ...(data ? { data } : {}), ...(gsc ? { gsc } : {}),
               trackedQuestions: context.businessProfile.tracked_questions, competitors: context.businessProfile.competitors },
           });
         } catch (error) {

@@ -12,13 +12,31 @@ export function weeklyReportEmail(to: string, reportBody: string, reportUrl?: st
   return { to, subject, text: `${text}${linkText}`, html };
 }
 
-export function approvalRequestEmail(to: string, title: string, reason: string, actions?: { approve: string; reject: string }, options: { siteName?: string; preferencesUrl?: string; items?: { title: string; reason: string; approve: string; reject: string }[] } = {}): EmailMessage {
-  const subject = `Approval needed for ${options.siteName ?? "your site"}`;
-  const text = `Rankra drafted a change that needs your OK.\n\n${title}\n${reason}\n\nOpen Approvals in Rankra to review.`;
-  const items = options.items ?? [{ title, reason, approve: actions?.approve ?? "", reject: actions?.reject ?? "" }];
-  const actionText = items.map((item) => `\n${item.title}\n${item.reason}\nApprove: ${item.approve}\nReject: ${item.reject}`).join("\n");
-  const html = `<main style="font:16px/1.5 Arial,sans-serif;max-width:640px;margin:auto;padding:16px"><p>Rankra drafted ${items.length} change${items.length === 1 ? "" : "s"} for ${escapeHtml(options.siteName ?? "your site")} that need your review.</p>${items.map((item) => `<section><p><strong>${escapeHtml(item.title)}</strong><br/>${escapeHtml(item.reason)}</p><p><a href="${escapeHtml(item.approve)}">Approve</a> &nbsp; <a href="${escapeHtml(item.reject)}">Reject</a></p></section>`).join("")}${options.preferencesUrl ? `<p><a href="${escapeHtml(options.preferencesUrl)}">Manage notification preferences</a></p>` : ""}</main>`;
-  return { to, subject, text: `${text}${actionText}${options.preferencesUrl ? `\n\nNotification preferences: ${options.preferencesUrl}` : ""}`, html };
+export type ApprovalEmailItem = { title: string; reason: string; approve?: string; reject?: string };
+
+export function approvalRequestEmail(to: string, title: string, reason: string, actions?: { approve: string; reject: string }, options: { siteName?: string; preferencesUrl?: string; approvalsUrl?: string; items?: ApprovalEmailItem[] } = {}): EmailMessage {
+  const site = options.siteName ?? "your site";
+  const items: ApprovalEmailItem[] = options.items ?? [{ title, reason, ...(actions ? { approve: actions.approve, reject: actions.reject } : {}) }];
+  const count = items.length;
+  const subject = `${count === 1 ? "1 change needs" : `${count} changes need`} your OK on ${site}`;
+  const inbox = options.approvalsUrl;
+  const textItems = items
+    .map((item) => {
+      const links = item.approve && item.reject ? `\nApprove: ${item.approve}\nReject: ${item.reject}` : "";
+      return `\n${item.title}\n${item.reason}${links}`;
+    })
+    .join("\n");
+  const text = `Rankra drafted ${count} change${count === 1 ? "" : "s"} for ${site} that need${count === 1 ? "s" : ""} your OK. Nothing goes live until you approve it.\n${textItems}${inbox ? `\n\nReview them all in Rankra: ${inbox}` : ""}${options.preferencesUrl ? `\n\nNotification preferences: ${options.preferencesUrl}` : ""}`;
+  const htmlItems = items
+    .map((item) => {
+      const links = item.approve && item.reject
+        ? `<p><a href="${escapeHtml(item.approve)}">Approve</a> &nbsp; <a href="${escapeHtml(item.reject)}">Reject</a></p>`
+        : "";
+      return `<section><p><strong>${escapeHtml(item.title)}</strong><br/>${escapeHtml(item.reason)}</p>${links}</section>`;
+    })
+    .join("");
+  const html = `<main style="font:16px/1.5 Arial,sans-serif;max-width:640px;margin:auto;padding:16px"><p>Rankra drafted ${count} change${count === 1 ? "" : "s"} for ${escapeHtml(site)} that need${count === 1 ? "s" : ""} your OK. Nothing goes live until you approve it.</p>${htmlItems}${inbox ? `<p><a href="${escapeHtml(inbox)}">Review them all in Rankra</a></p>` : ""}${options.preferencesUrl ? `<p><a href="${escapeHtml(options.preferencesUrl)}">Manage notification preferences</a></p>` : ""}</main>`;
+  return { to, subject, text, html };
 }
 
 export function alertEmail(to: string, message: string, options: { siteName?: string; preferencesUrl?: string } = {}): EmailMessage {

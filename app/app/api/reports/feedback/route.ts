@@ -7,7 +7,12 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const reportId = url.searchParams.get("reportId") ?? "";
   const value = url.searchParams.get("value");
-  if (!orgId || !userId) return NextResponse.redirect(new URL("/sign-in", url.origin));
+  if (!orgId || !userId) {
+    // Come back to this exact link after signing in, so the answer isn't lost.
+    const signIn = new URL("/sign-in", url.origin);
+    signIn.searchParams.set("redirect_url", `${url.pathname}${url.search}`);
+    return NextResponse.redirect(signIn);
+  }
   if (!/^[0-9a-f-]{36}$/i.test(reportId) || !["yes", "no"].includes(value ?? "")) return NextResponse.json({ error: "This feedback link is invalid." }, { status: 400 });
   const db = createServiceClient();
   if (!db) return NextResponse.json({ error: "Feedback is unavailable." }, { status: 503 });
