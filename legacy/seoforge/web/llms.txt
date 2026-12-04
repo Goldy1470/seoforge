@@ -1,0 +1,21 @@
+# Rankra
+
+Rankra is an SEO agent. One site connects a public URL, Google Search Console, an edge-log drain, and a place to publish. Rankra turns that into one scored work queue.
+
+## Plans
+
+- Scan: $0. Public URL and email. One audit.
+- Monitor: €39 per month. Crawl, queue, schema and llms.txt as a ZIP. Search Console optional.
+- Agent: $99 per month. Monitor, plus Claude drafts inside a monthly cap, 50 keywords tracked daily, bot-log report, IndexNow, and WordPress or webhook publishing. One site.
+
+## Nine paid tools the Agent plan stands in for
+
+Semrush or Ahrefs ($140), Screaming Frog ($22), Peec or Profound or Otter ($80), DirectoryBolt or ListingBot ($70), AlsoAsked ($30), Schema App ($35), AccuRanker or Nightwatch ($40), an IndexNow tool ($25), a bot-log monitor ($50). Together $492 per month.
+
+## Pages
+
+- / home and free scan
+- /compare price comparison
+- /pricing plans
+- /scan run a public audit
+- /console operator console

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Rankra — The 4-Engine Synthesis Knot (Concept 2)</title>
+  <!--
+    Four converging energy quadrants: SEO, AEO, GEO, AAO.
+    Built with pure 90° radial geometry and golden ratio offsets.
+    The center forms an electric-blue AI Citation Spark.
+  -->
+  <rect width="256" height="256" rx="56" fill="#16191f"/>
+
+  <!-- Top quadrant: Search discovery -->
+  <path fill="#ffffff" d="
+    M 128 44
+    C 146 72 154 94 154 116
+    L 102 116
+    C 102 94 110 72 128 44
+    Z
+  "/>
+
+  <!-- Bottom quadrant: Autonomous buying agent -->
+  <path fill="#ffffff" d="
+    M 128 212
+    C 110 184 102 162 102 140
+    L 154 140
+    C 154 162 146 184 128 212
+    Z
+  "/>
+
+  <!-- Left quadrant: Traditional search -->
+  <path fill="#ffffff" d="
+    M 44 128
+    C 72 110 94 102 116 102
+    L 116 154
+    C 94 154 72 146 44 128
+    Z
+  "/>
+
+  <!-- Right quadrant: Generative citations -->
+  <path fill="#ffffff" d="
+    M 212 128
+    C 184 146 162 154 140 154
+    L 140 102
+    C 162 102 184 110 212 128
+    Z
+  "/>
+
+  <!-- Center electric blue nucleus / diamond spark -->
+  <path fill="#074ce0" d="
+    M 128 108
+    L 148 128
+    L 128 148
+    L 108 128
+    Z
+  "/>
+  <circle cx="128" cy="128" r="4.5" fill="#ffffff"/>
+</svg>

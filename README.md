@@ -55,9 +55,16 @@ div, light/dark, localized. Put it in article footers / the homepage.
 ## Why it beats a $140/mo suite (run `value_vs_semrush` / `value --markdown`)
 
 16-module coverage matrix + cost model: Semrush Pro $139.95/mo → SEOForge stack
-≈ $0-25/mo (self-host, or +$10 OpenSEO hosted) for equal data depth — plus the four
+≈ $0-25/mo (self-host, or +$10 OpenSEO hosted) as an illustrative light-usage estimate; data depth and provider coverage differ — plus the four
 "beyond rankings" stages Semrush doesn't touch (question pages, execution agent, IndexNow,
 nightly scored queue). Dashboard shows the counter on the front page.
+
+## Operational readiness
+
+Run `python -m seoforge.cli readiness` (or MCP `platform_readiness`) for the
+nine-workflow setup inventory. Configured does not mean live-verified.
+Missing audit evidence produces `null` scores and an `incomplete` status.
+See `docs/IMPLEMENTATION_STATUS.md` for verified changes and launch blockers.
 
 ## Install
 

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>Rankra</title><rect width="256" height="256" rx="57.6" fill="#16191f"/><g transform="translate(12.54 12.54) scale(0.902)" fill="#ffffff">
+  
+  <!-- Exact 45.000° & 90.000° vectors, perfectly centered (L48 R48 T40 B40) -->
+  <path fill-rule="evenodd" fill="#ffffff" d="
+    M 48 40
+    L 140 40
+    C 178 40 208 70 208 104
+    C 208 134 184 160 152 166
+    L 202 216
+    L 164 216
+    L 116 168
+    L 84 168
+    L 84 216
+    L 48 216
+    Z
+    M 84 72
+    L 138 72
+    C 156 72 170 86 170 104
+    C 170 122 156 136 138 136
+    L 84 136
+    Z
+  "/>
+  <!-- Pure 45.000° electric-blue momentum beam (dx=48, dy=48) -->
+  <polygon points="130,168 146,168 194,216 178,216" fill="#ffffff"/>
+  <!-- AI citation focal core -->
+  <circle cx="132" cy="104" r="10" fill="#ffffff"/>
+</g></svg>

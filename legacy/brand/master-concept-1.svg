@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Rankra — The Spark Citation (Concept 1)</title>
+  <!-- 
+    Pure geometric construction on 256x256 grid.
+    Features:
+    - Bold, authoritative silhouette
+    - Outer dynamic arc (Search Horizon)
+    - Inner forward 45° momentum arrow / spark
+    - Negative space creates quotation/citation bracket
+    - Electric blue (#074ce0) core accent on dark field (#16191f) or standalone
+  -->
+  <rect width="256" height="256" rx="56" fill="#16191f"/>
+  
+  <!-- Outer precision geometric shield/loop in electric blue and pure white -->
+  <!-- Top left curve flowing into right apex -->
+  <path fill-rule="evenodd" fill="#ffffff" d="
+    M 68 56
+    C 114 56 160 56 188 84
+    C 214 110 214 146 188 172
+    L 156 200
+    L 132 176
+    L 164 148
+    C 176 136 176 120 164 108
+    C 148 92 120 92 88 92
+    L 88 200
+    L 56 200
+    L 56 56
+    Z
+  "/>
+  
+  <!-- Central AI Citation Core: an electric-blue 4-point diamond spark that lifts the letter into an intelligent engine -->
+  <path fill="#074ce0" d="
+    M 124 144
+    L 142 124
+    L 196 200
+    L 162 200
+    Z
+  "/>
+  
+  <!-- Precision citation dot / beacon at top right -->
+  <circle cx="126" cy="74" r="9" fill="#074ce0"/>
+</svg>

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/wp-env.json",
+  "core": null,
+  "plugins": [
+    "./connectors/wordpress/rankra-connector",
+    "https://downloads.wordpress.org/plugin/wordpress-seo.latest-stable.zip"
+  ],
+  "port": 8888,
+  "testsEnvironment": false,
+  "config": {
+    "WP_DEBUG": true,
+    "WP_ENVIRONMENT_TYPE": "local",
+    "WP_AUTO_UPDATE_CORE": false
+  },
+  "mappings": {
+    "wp-content/mu-plugins": "./scripts/wp-env-mu-plugins",
+    "wp-content/rankra-e2e": "./scripts"
+  }
+}

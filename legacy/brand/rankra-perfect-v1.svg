@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Rankra — Apex Citation</title>
+  <!-- Pure geometric construction: 0, 45, 90 degree vectors, optically centered -->
+  <path fill-rule="evenodd" fill="#16191f" d="
+    M 44 40
+    L 136 40
+    C 174 40 204 70 204 104
+    C 204 134 180 160 148 166
+    L 198 216
+    L 156 216
+    L 112 168
+    L 80 168
+    L 80 216
+    L 44 216
+    Z
+    M 80 72
+    L 134 72
+    C 152 72 166 86 166 104
+    C 166 122 152 136 134 136
+    L 80 136
+    Z
+  "/>
+  <!-- Pure 45 degree electric-blue momentum beam -->
+  <polygon points="126,168 142,168 190,216 174,216" fill="#074ce0"/>
+  <!-- Central citation node -->
+  <circle cx="128" cy="104" r="10" fill="#074ce0"/>
+</svg>

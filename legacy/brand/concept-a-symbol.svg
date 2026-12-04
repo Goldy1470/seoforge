@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Concept A: "Rankra" — Geometric R with negative-space momentum slash -->
+  <!-- Grid unit: 16px. R stem: x=48, width=28. Bowl radius=56. Leg diagonal to bottom-right. -->
+  <!-- Black-first build -->
+  <rect width="256" height="256" fill="white"/>
+
+  <!-- R letterform as path with fill-rule evenodd negative space cut -->
+  <path fill-rule="evenodd" fill="#000000" d="
+    M 48 40
+    L 48 216
+    L 76 216
+    L 76 160
+    L 114 160
+    L 162 216
+    L 196 216
+    L 144 156
+    C 176 148 196 124 196 100
+    C 196 68 170 40 132 40
+    Z
+    M 76 68
+    L 130 68
+    C 150 68 166 82 166 100
+    C 166 118 150 132 130 132
+    L 76 132
+    Z
+  "/>
+
+  <!-- Negative-space diagonal slash cut through the leg — momentum mark -->
+  <path fill="white" d="
+    M 130 162
+    L 166 162
+    L 200 216
+    L 164 216
+    Z
+  " fill-rule="nonzero"/>
+
+  <!-- Accent slash — the 'ranking' momentum as a separate blue element -->
+  <rect x="152" y="152" width="10" height="72" rx="2"
+        transform="rotate(-50 170 185)"
+        fill="#074ce0"/>
+</svg>

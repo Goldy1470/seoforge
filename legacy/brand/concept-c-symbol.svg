@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Concept C: "Lumiq" — Modular L-monogram: two bars + node pixel at corner -->
+  <rect width="256" height="256" fill="white"/>
+
+  <!-- Vertical bar of L -->
+  <rect x="64" y="48" width="44" height="160" rx="6" fill="#000000"/>
+  <!-- Horizontal bar of L -->
+  <rect x="64" y="164" width="128" height="44" rx="6" fill="#000000"/>
+  <!-- Node/pixel at the inner corner — the query resolve point -->
+  <rect x="108" y="128" width="36" height="36" rx="4" fill="white"/>
+  <!-- Blue accent: small query dot -->
+  <circle cx="126" cy="146" r="8" fill="#074ce0"/>
+</svg>

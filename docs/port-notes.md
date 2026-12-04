@@ -807,3 +807,177 @@ Task 2.2:
   verifications remain pending; Phase 8 adds no served route (CLI,
   MCP and scheduler surfaces only), so nothing new queues on the
   origin.
+
+## Paid-agent refactor Phase 0 (foundation) - COMPLETE
+
+The paid "AI SEO employee" tasking starts its own numbering here
+(PHASE 0..4); the earlier `## Phase N` sections above are the
+OpenSEO/serp-tracker port phases and are unaffected.
+
+### Tasks
+- Git baseline: the repo already exists on `master` (9 unpushed local
+  commits at the time; working tree verified clean before starting).
+  No `git init` was needed; the plan's "commit the current state as
+  the baseline" step is satisfied by the existing history.
+- Date-sensitive tests: `tests/test_bot_ingest.py`,
+  `tests/test_bot_surfaces.py` and
+  `tests/test_serp_tracking.py::test_record_success_stamps_and_clears_error`
+  all pass as-is (41 passed in that slice, before any change). The
+  plan's "16 date-sensitive failures" snapshot predates current work;
+  no clock pins were needed and no product logic was touched.
+- Pytest config: added the repo's first pytest config section to
+  `pyproject.toml` - `[tool.pytest.ini_options]` with
+  `asyncio_default_fixture_loop_scope = "function"`. Silences the
+  pytest-asyncio 0.24 fixture-loop deprecation warning (the plugin is
+  present transitively; there are 0 async tests today, so the pin is
+  also the correct forward default).
+- Offline runner consistency: `scripts/run_offline_tests.py` sets
+  `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, which made the new ini option
+  warn as "Unknown config option" in the offline gate (hidden by
+  `--disable-warnings` but still counted in the tally). The runner now
+  loads the plugin explicitly with `-p pytest_asyncio.plugin`.
+- Version bump: `pyproject.toml` 0.8.0 -> 0.13.0 to match the README
+  roadmap (v0.13, the engine-side position tracker, is the latest
+  completed milestone).
+
+### Decisions & deviations (code over plan)
+- Deviation: no `git init`, no clock pinning - both Phase-0 items were
+  already satisfied by existing work; verified rather than redone.
+- Pytest config lives in `pyproject.toml` rather than a new
+  `pytest.ini`: one config source, no extra root file.
+- The runner pins the real plugin module (`pytest_asyncio.plugin`).
+  `-p pytest_asyncio` alone imports the package, which carries no
+  `pytest_addoption`, and the ini option stays unknown - the dotted
+  module path is the load that registers it.
+- No `.env.example` change: Phase 0 introduces no new environment
+  variables (TREG_TOKEN/TREG_ORG already documented by the treg work).
+- No live or billable calls anywhere in this phase: it is metadata and
+  config only; the runner's HTTP-block guard stays in force.
+
+### Toolchain
+- Plain gate: `python -m pytest -q` -> 657 passed, 2 skipped in ~101s.
+- Offline gate: `python scripts/run_offline_tests.py -q` -> 657 passed,
+  2 skipped, 0 warnings in ~93s (was "1 warning" before the `-p` fix).
+- Named slice check before the change: the three date-sensitive
+  targets -> 41 passed; re-verified after the config change
+  (`tests/test_bot_ingest.py` -> 25 passed).
+
+
+## Rankra Phase 1 — core port (TypeScript)
+
+### Ported to `app/lib/core`
+- On-page six rules, outcomes measurement windows/verdicts, opportunity dedupe scoring
+- PAA slugify/intent/cluster/page grouping (pure)
+- JSON-LD FAQ/product validators (subset of legacy `struct.py`)
+- Product-description opening gate (simplified attribute lexicon; extend to full `product_description.py` lexicon in 1.1)
+- Safe URL/IP public-address checks (sync; no live HTTP in tests)
+- Platform detection heuristics, robots.txt parse, llms.txt generator, HTML extract (cheerio)
+- AI bot registry load + token-boundary match (`data/ai_bots.json`)
+
+### Explicitly NOT ported (per product spec)
+- CLI, MCP server, legacy dashboard/FastAPI, tenancy billing shell
+- 11 SERP scraping providers, browser automation, directory auto-submit
+- OpenSEO passthrough, Merchant Center feed, faceted nav, Preferred Sources, Brave submit
+- Full crawl worker, GSC sync, site_audit DB-backed technical report (DB layer is Phase 2+)
+
+### Rubric
+- `data/rubric.json` copied; deterministic signal evaluators not fully ported in Phase 1 — tracked as Phase 1.1 to avoid shipping a partial score as production truth.
+
+
+## Rankra Phase 1.1 — rubric evaluators
+
+- `app/lib/core/rubric/`: 34 deterministic signals, `scoreAudit`, `runSignals`, `auditPage`, `auditContextFromHtml` (offline tests).
+- Live page fetch for rubric audits deferred to Phase 3 `site.*` / safe HTTP tool layer.
+- 14 deferred LLM/Wikidata keys unchanged (`DEFERRED_SIGNAL_KEYS`).
+
+## Rankra Phase 2 — data model + auth
+
+- `supabase/migrations/20251115000001_rankra_schema.sql` — tenant tables from product spec.
+- `supabase/migrations/20251115000002_rankra_rls.sql` — Clerk `org_id` JWT + agency client visibility.
+- `app/lib/db/*` — scoped Supabase clients + `requireOrgId`.
+- `app/lib/auth/clerk.ts` — org claims helpers.
+- RLS integration tests run only when `SUPABASE_TEST_DB_URL` is set; unit test mirrors `visible_org_ids`.
+
+
+## Rankra Phase 3 — tool layer
+
+- `app/lib/tools/data/*` — `DataProvider`, treg client (cost header + typed 402/403/429), DataForSEO BYOK stub, fakes.
+- `app/lib/tools/google/*` — Composio GSC/GA4 adapters (action slugs documented), fakes.
+- `app/lib/tools/site/*` — `SiteConnector` interface + guardrails (tiers, dry-run, kill switch, protected paths).
+- `app/lib/tools/billing/*` — subscription + plan limit checks vs seed plans.
+- `app/lib/tools/fetch/safe-fetch.ts` — SSRF-safe HTTP with DNS pin + redirect re-check (uses core `checkUrl`).
+- No live treg/Composio/platform calls in Vitest.
+
+
+## Rankra Phase 4 — WordPress connector
+
+- `connectors/wordpress/rankra-connector/` — GPL plugin: HMAC-signed `rankra/v1/invoke`, operation allowlist, Yoast/Rank Math/AIOSEO/fallback adapters, builder detection, local journal + revert, `llms.txt` route, robots filter, bot UA log stub.
+- `app/lib/tools/site/wordpress.ts` — signed HTTP `SiteConnector` client (mirrors PHP signing).
+- PHPUnit: signing, allowlist, adapters, builder, journal.
+- WooCommerce product SEO + full REST handlers for every allowlist op: Phase 4.1 (core bridge + tests landed first).
+
+
+## Rankra Phase 5 — agent + jobs
+
+- `app/lib/agent/` — weekly cycle: observe → plan → act → verify → report; daily monitor (no LLM); run limits; in-memory `agent_runs` store for tests.
+- Zod-validated plan schema; `createFakePlanner` for CI; Anthropic `claude-opus-5-5` id reserved (live `generateObject` in Phase 6).
+- `jobs/trigger/*.ts` — Trigger.dev v4 `schemaTask` definitions (stubs use fakes until site wiring).
+- Vitest end-to-end weekly cycle with fake data, google, site connectors.
+
+
+## Rankra Phase 6 — app UI
+
+- Clerk auth (`middleware.ts`, sign-in/up), app shell + dashboard, onboarding wizard, stub pages (approvals, reports, alerts, settings, team, billing).
+- API routes `/api/onboarding/detect` and `/api/onboarding/baseline` — offline platform heuristics + rubric baseline (no live fetch in CI).
+- `lib/email/*` — weekly, approval, alert templates + fake mailer (no live SMTP in tests).
+- SPF/DKIM/DMARC notes appended to `docs/deploy.md`.
+
+
+## Rankra Phase 7 — Dodo billing
+
+- Plan limits config (Starter/Growth/Pro/Agency) aligned with `public.plans` seed.
+- Dodo checkout session API + signed webhook (`/api/webhooks/dodo`) → `subscriptions` upsert (service role).
+- Usage rollup helpers for `provider_costs` + `llm_usage`; agent cycle + site connector respect billing gate.
+- Vitest: webhook HMAC verify, event sync, gates — no live Dodo API calls.
+
+
+## Rankra Phase 8 — Shopify connector
+
+- `connectors/shopify/rankra-app/` — signed invoke bridge, fake Admin layer for Vitest, OAuth scope manifest.
+- `docs/shopify-api-gaps.md` — JSON-LD / robots.txt / llms.txt limits + GraphQL field mapping.
+- `app/lib/tools/site/shopify.ts` — Rankra app client (mirrors WordPress signing).
+
+
+## Rankra Phase 9 — Webflow connector
+
+- `connectors/webflow/rankra-app/` — signed invoke + fake Data API v2 layer.
+- `docs/webflow-api-gaps.md` — page/CMS SEO, custom code for JSON-LD, publish scope limits.
+- `app/lib/tools/site/webflow.ts` — Rankra client.
+
+
+## Rankra Phase 10 — Wix connector
+
+- `connectors/wix/rankra-app/` — Item SEO Tags bridge; unsupported ops → report mode hint.
+- `docs/wix-api-gaps.md` — STATIC_PAGE / BLOG_POST / PRODUCT coverage.
+- `app/lib/tools/site/wix.ts`.
+
+
+## Rankra Phase 11 — GitHub connector
+
+- `connectors/github/rankra-app/` — PR-only writes, framework detect, fake git store.
+- `docs/github-connector.md` — branch policy, revert = revert PR.
+- `app/lib/tools/site/github.ts`.
+
+
+## Rankra Phase 12 — report mode
+
+- `app/lib/report/*` — rubric → prioritized fixes, platform click-paths, fix bundle files.
+- Public `/scan`, `POST /api/report/audit`, `POST /api/report/bundle`.
+- Squarespace / unsupported platforms: instructions + bundle (no connector writes).
+
+
+## Rankra Phase 13 — AI citation tracking
+
+- `app/lib/citations/*` — AIO + API answer parsing, weekly state, plan caps, opportunities.
+- APIs `POST /api/citations/run`, `GET /api/citations/status`; UI `/citations` with disclaimer.
+- Seeds from GSC-shaped + PAA queries; fakes only in CI.

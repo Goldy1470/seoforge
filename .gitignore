@@ -6,3 +6,18 @@ data/gsc_client_secret.json
 data/gsc_token.json
 seoforge.egg-info/
 __pycache__/
+
+app/node_modules/
+app/.next/
+app/.env.local
+legacy/data/*.db
+legacy/data/*.db-*
+
+/jobs/node_modules/
+supabase/.temp/
+supabase/.branches/
+
+# Local editor and agent tooling
+app/.agents/
+app/skills-lock.json
+app/app/.gitignore
